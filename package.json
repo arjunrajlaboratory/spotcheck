@@ -2,7 +2,7 @@
   "name": "spotcheck-workspace",
   "private": true,
   "description": "Review at the speed of thought.",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "type": "module",
   "license": "UNLICENSED",
   "workspaces": [

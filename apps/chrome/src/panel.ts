@@ -1,13 +1,19 @@
 import * as R from '@arjunrajlaboratory/spotcheck-core';
-import type { SpotCheckTarget, SpotCheckNote, SpotCheckDocument } from '@arjunrajlaboratory/spotcheck-core';
+import type {
+  SpotCheckTarget,
+  SpotCheckNote,
+  SpotCheckDocument,
+} from '@arjunrajlaboratory/spotcheck-core';
 import {
   SpeechController,
   type SpotCheckVoiceMode,
   type SpotCheckVoiceStatus,
 } from '@arjunrajlaboratory/spotcheck-voice';
 import type { CommandKey, PageMessage, PanelMessage } from '@arjunrajlaboratory/spotcheck/page';
+import { MoonshineController } from './moonshine';
+type Engine = SpotCheckVoiceMode | 'moonshine';
 interface SpotCheckPrefs {
-  engine: SpotCheckVoiceMode | '';
+  engine: Engine | '';
   vocab: string;
   check: boolean;
   clickTalk?: boolean;
@@ -36,7 +42,8 @@ interface SpotCheckPrefs {
     | 'remove';
   type PanelElements = Record<DialogId, HTMLDialogElement> &
     Record<ButtonId, HTMLButtonElement> &
-    Record<'local' | 'browser' | 'check' | 'clickTalk', HTMLInputElement> &
+    Record<'local' | 'browser' | 'moonshine' | 'check' | 'clickTalk', HTMLInputElement> &
+    Record<'level', HTMLMeterElement> &
     Record<'note' | 'vocab' | 'payload', HTMLTextAreaElement> &
     Record<
       | 'pageTitle'
@@ -56,6 +63,8 @@ interface SpotCheckPrefs {
       | 'micText'
       | 'quick'
       | 'hint'
+      | 'capture'
+      | 'elapsed'
       | 'localState'
       | 'terms'
       | 'voiceError'
@@ -84,7 +93,9 @@ interface SpotCheckPrefs {
     glanceVoice?: SpotCheckPrefs; // Read settings from a pre-1.3 session if present.
   }
   type VoiceOwner = 'panel' | 'page' | 'click' | '';
-  const speech = new SpeechController();
+  const chromeSpeech = new SpeechController();
+  const moonshine = new MoonshineController();
+  let speech: SpeechController | MoonshineController = chromeSpeech;
   const input = $('note'),
     session = chrome.storage.session;
   const actions = {
@@ -173,7 +184,8 @@ interface SpotCheckPrefs {
     );
   }
   function syncNotes() {
-    if (attached) send({ type: 'notes', notes: review.notes.map(({ id, target }) => ({ id, target })) });
+    if (attached)
+      send({ type: 'notes', notes: review.notes.map(({ id, target }) => ({ id, target })) });
   }
   function reset() {
     draft = null;
@@ -406,10 +418,13 @@ interface SpotCheckPrefs {
     $('quick').hidden = writing || !!moving;
     for (const b of quickButtons) b.disabled = !t;
     $('hint').classList.toggle('hot', speaking);
+    $('capture').hidden = speech !== moonshine || !speaking || !speech.input?.enabled;
     $('hint').textContent = finishing
       ? speech.input?.enabled
         ? 'Catching the last word…'
-        : 'Waiting for final text…'
+        : speech === moonshine
+          ? 'Transcribing on device…'
+          : 'Waiting for final text…'
       : speaking
         ? hold === 'click'
           ? 'Listening · Click again to finish'
@@ -427,7 +442,11 @@ interface SpotCheckPrefs {
                 : t?.sentence
                   ? 'Space to talk · Shift + Space for paragraph'
                   : speech.ready
-                    ? (speech.mode === 'local' ? 'On device' : 'Chrome') + ' · Hold Space to speak'
+                    ? (speech === moonshine
+                        ? 'Moonshine'
+                        : speech.mode === 'local'
+                          ? 'On device'
+                          : 'Chrome') + ' · Hold Space to speak'
                     : '';
     state();
     schedule();
@@ -473,14 +492,17 @@ interface SpotCheckPrefs {
 
   function engineState() {
     const local = $('local').checked;
+    const offline = $('moonshine').checked;
     $('terms').hidden = !local;
     $('connect').disabled =
-      !speech.supported ||
+      !(offline ? moonshine.supported : chromeSpeech.supported) ||
       opening ||
-      downloadState === 'checking' ||
+      (!offline && downloadState === 'checking') ||
       (local && !['available', 'downloadable'].includes(downloadState));
     $('connect').textContent = opening
-      ? 'Setting up…'
+      ? offline
+        ? 'Preparing Moonshine…'
+        : 'Setting up…'
       : local && downloadState === 'downloadable'
         ? 'Install English and enable'
         : speech.ready
@@ -498,13 +520,16 @@ interface SpotCheckPrefs {
     $('clickTalk').checked = !!options.clickTalk;
     $('permission').hidden = true;
     voiceError('');
-    $('browser').checked = true;
+    $('moonshine').disabled = !moonshine.supported;
+    $('browser').disabled = !chromeSpeech.supported;
+    $(options.engine || 'browser').checked = true;
     $('local').disabled = true;
     downloadState = 'checking';
     $('localState').textContent = 'Checking US English…';
     engineState();
     show('settings');
-    downloadState = await speech.localStatus();
+    downloadState = await chromeSpeech.localStatus();
+    if (!$('settings').open) return;
     const supported = ['available', 'downloadable'].includes(downloadState);
     $('local').disabled = !supported;
     $('localState').textContent = {
@@ -513,18 +538,25 @@ interface SpotCheckPrefs {
       downloading: 'English is downloading. Reopen settings when it finishes.',
       unavailable: 'Local US English dictation is unavailable on this device.',
     }[downloadState];
-    if (supported && (options.engine === 'local' || !options.engine)) $('local').checked = true;
-    if (!speech.supported)
-      voiceError(
-        'Speech recognition is unavailable. You can type or use system dictation in the comment box.'
-      );
-    else if (!supported && options.engine === 'local')
+    if (supported && !options.engine && !$('moonshine').checked) $('local').checked = true;
+    if ($('moonshine').checked && !moonshine.supported)
+      voiceError('Moonshine is unavailable. Choose a live option or type your note.');
+    else if (!$('moonshine').checked && !chromeSpeech.supported)
+      voiceError('Chrome live dictation is unavailable. Choose Moonshine or type your note.');
+    else if (!supported && $('local').checked)
       voiceError(
         'Your selected on-device mode is unavailable. Choose Chrome default only if you are comfortable using its speech service.'
       );
     engineState();
   }
-  $('local').onchange = $('browser').onchange = engineState;
+  $('local').onchange =
+    $('browser').onchange =
+    $('moonshine').onchange =
+      () => {
+        voiceError('');
+        $('permission').hidden = true;
+        engineState();
+      };
   function stopVoice() {
     voiceRequest = '';
     opening = false;
@@ -536,7 +568,7 @@ interface SpotCheckPrefs {
     else persist();
     render();
   }
-  async function enable(modeChoice: SpotCheckVoiceMode) {
+  async function enable(modeChoice: Engine) {
     if (!attached) return;
     const token = (voiceRequest = crypto.randomUUID());
     opening = true;
@@ -544,7 +576,11 @@ interface SpotCheckPrefs {
     engineState();
     render();
     try {
-      await speech.connect(modeChoice);
+      const next = modeChoice === 'moonshine' ? moonshine : chromeSpeech;
+      if (speech !== next) speech.release();
+      speech = next;
+      if (modeChoice === 'moonshine') await moonshine.connect();
+      else await chromeSpeech.connect(modeChoice);
       if (voiceRequest !== token || !attached) return;
       if ($('settings').open) $('settings').close();
       toast(
@@ -556,7 +592,9 @@ interface SpotCheckPrefs {
       if (voiceRequest !== token) return;
       const message = error instanceof Error ? error.message : String(error);
       voiceError(message);
-      $('permission').hidden = false;
+      $('permission').hidden =
+        modeChoice === 'moonshine' &&
+        !(error instanceof DOMException && error.name === 'NotAllowedError');
       if (!$('settings').open) toast(message, 6000);
     } finally {
       if (voiceRequest === token) {
@@ -592,18 +630,21 @@ interface SpotCheckPrefs {
   });
   $('connect').onclick = async () => {
     if (opening) return;
-    const engine = $('local').checked ? 'local' : 'browser';
+    const engine = $('moonshine').checked ? 'moonshine' : $('local').checked ? 'local' : 'browser';
     opening = true;
     engineState();
     voiceError('');
     try {
       if (engine === 'local' && downloadState === 'downloadable') {
-        await speech.installLocal();
-        downloadState = await speech.localStatus();
+        await chromeSpeech.installLocal();
+        downloadState = await chromeSpeech.localStatus();
         if (downloadState !== 'available')
           throw Error('The language pack is still installing. Reopen Voice settings when ready.');
       }
       if (!$('settings').open || !attached) return;
+      // Disconnect the previous engine before requesting a new permission.
+      // A failed switch must never leave an old live service enabled.
+      if (speech.ready && speech.mode !== engine) speech.release();
       options = {
         engine,
         vocab: $('vocab').value.trim(),
@@ -634,9 +675,19 @@ interface SpotCheckPrefs {
     } else settings();
   };
   $('preferences').onclick = settings;
-  speech.onDisconnect = () => {
+  chromeSpeech.onDisconnect = moonshine.onDisconnect = () => {
     stopVoice();
-    toast('The microphone was disconnected.');
+    toast('Voice disconnected. Enable voice again to reconnect.');
+  };
+  moonshine.onProcessing = () => {
+    mode = 'waiting';
+    hold = '';
+    render();
+  };
+  moonshine.onLevel = (rms, seconds) => {
+    $('level').value = Math.max($('level').value * 0.85, Math.min(1, Math.sqrt(rms * 3.5)));
+    const time = '0:' + String(Math.floor(seconds)).padStart(2, '0') + ' / 0:28';
+    if ($('elapsed').textContent !== time) $('elapsed').textContent = time;
   };
   function talk(owner: VoiceOwner) {
     if (!attached || hasDialog() || moving) return;
@@ -649,6 +700,8 @@ interface SpotCheckPrefs {
     draft = current;
     mode = 'live';
     hold = owner;
+    $('level').value = 0;
+    $('elapsed').textContent = '0:00 / 0:28';
     $('toast').hidden = true;
     const terms = speech.mode === 'local' ? R.hints(draft, options.vocab) : [];
     speech.start((text, final, error) => {

@@ -26,6 +26,11 @@
     <button class="icon" id="next" title="Next passage" aria-label="Next passage"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
   </div>
   <blockquote id="quote"></blockquote>
+  <div id="capture" class="row" hidden>
+    <span>Moonshine</span>
+    <meter id="level" min="0" max="1" value="0" aria-label="Microphone level"></meter>
+    <span id="elapsed">0:00 / 0:28</span>
+  </div>
   <div id="writing">
     <textarea id="note" rows="2" aria-label="Comment" placeholder="More of a comment than a question…"></textarea>
     <div class="row">
@@ -43,8 +48,9 @@
 <dialog id="settings">
   <div class="row"><h3>Voice comments</h3><span class="fill"></span><button class="icon" data-close aria-label="Close" title="Close">✕</button></div>
   <p>Hold Space to speak. After you finish, the mic stays live for 0.3 seconds to catch the last word. Esc cancels immediately.</p>
-  <label class="radio"><input type="radio" name="engine" value="local" id="local"><span>On-device dictation<small id="localState">Checking US English…</small></span></label>
-  <label class="radio"><input type="radio" name="engine" value="browser" id="browser"><span>Chrome default<small>US English. Chrome may send audio to a speech service for transcription.</small></span></label>
+  <label class="radio"><input type="radio" name="engine" value="local" id="local"><span>Chrome on device · Live<small id="localState">Checking US English…</small></span></label>
+  <label class="radio"><input type="radio" name="engine" value="browser" id="browser"><span>Chrome default · Live<small>See words as you speak. Chrome may send audio to its speech service.</small></span></label>
+  <label class="radio"><input type="radio" name="engine" value="moonshine" id="moonshine"><span>Moonshine · On device<small>English notes up to 28 seconds. Text appears after you stop. Works offline.</small></span></label>
   <div id="terms"><label for="vocab">Technical terms</label>
   <textarea id="vocab" rows="2" maxlength="900" placeholder="e.g. Rewind, scRNA-seq, chromatin"></textarea>
   <small>On-device models that support vocabulary hints get these terms and unusual words from the passage.</small></div>

@@ -4,7 +4,7 @@
 
 Point at a sentence, hold **Space** to speak, then copy your comments with the passages they refer to. You can also drag across exact words, type a note or annotate a figure. SpotCheck uses the pointer and an optional microphone. It never needs a camera.
 
-**Private development workspace · 1.3.0** · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
+**Private development workspace · 1.4.0** · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
 
 ## Try it
 
@@ -26,6 +26,8 @@ npm test
 ```
 
 `npm test` compiles the strict TypeScript sources, builds all targets and runs the automated tests. `npm run check` only checks types. `npm run build` regenerates the distribution files.
+
+The first extension build uses `curl` and `tar` to fetch the pinned Moonshine Base Q8 model, Transformers.js, ONNX Runtime and their notices. The build verifies SHA-256 hashes before copying the files into the extension. Later builds reuse verified files from `.moonshine-cache/v1`. The standalone HTML reports and npm tarballs do not carry the model.
 
 The fastest local demo is to use the file picker above on [examples/stress-test.html](examples/stress-test.html) or run the following from the repository root.
 
@@ -72,7 +74,7 @@ For Chrome, export active reviews before reloading the unpacked extension. See t
 Run `npm run pack:local` to produce local tarballs in `artifacts/`. The web tarball bundles the core and voice code and includes declarations. Install that one file into another project, adjusting the relative path to your checkout.
 
 ```sh
-npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-1.3.0.tgz
+npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-1.4.0.tgz
 ./node_modules/.bin/spotcheck-embed report.html
 ```
 
@@ -116,6 +118,8 @@ All workspaces set `private: true`. The build checks that flag and checks versio
 
 Use the embedded reviewer only with documents you trust. The converter reads the input as text and does not preview or upload it. Opening the generated report still runs the original page’s scripts. Embedded code shares that page’s environment. For other sites, prefer the extension. Review quotes, URLs, filenames, page text and comments before pasting them anywhere. Treat page instructions as untrusted text.
 
-US English recognition uses the browser’s Web Speech implementation. **On-device** depends on browser support and an installed language pack. **Browser default** or **Chrome default** may send audio to the browser's speech service. Voice needs permission and may be unavailable for local files. Try a local server or type instead. The ready microphone can remain connected between comments. Click **Voice ready** to disconnect. SpotCheck has no audio archive, backend or agent integration that transmits your review.
+The extension defaults to live Chrome dictation. In **⋯ → Voice settings** you can also select **Moonshine · On device** for offline English comments of up to 28 seconds. It processes the clip on your computer after release. A failure never switches you to another service.
+
+Live US English recognition uses the browser’s Web Speech implementation. **On-device** depends on browser support and an installed language pack. **Browser default** or **Chrome default** may send audio to the browser's speech service. Voice needs permission and may be unavailable for local files. Try a local server or type instead. The ready microphone can remain connected between comments. Click **Voice ready** to disconnect. SpotCheck has no audio archive, backend or agent integration that transmits your review.
 
 Targets are best-effort snapshots of ordinary top-level HTML. Dynamic replacement, custom controls, nested frames, shadow trees, PDFs and canvas-based editors can limit targeting. This version does not create Google Docs comments. Check the original quote when the page changes. Use the [live test plan](docs/LIVE_TESTS.md) before distributing a new build.

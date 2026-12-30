@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { stageMoonshine } from './moonshine-assets.mjs';
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const workspaces = ['packages/core', 'packages/voice', 'packages/web', 'apps/chrome'];
@@ -92,10 +93,18 @@ cpSync(chrome + '/static', chrome + '/dist', { recursive: true });
 cpSync(chrome + '/README.md', chrome + '/dist/README.md');
 await build({
   ...defaults,
-  entryPoints: ['background', 'page', 'panel', 'mic'].map((n) => chrome + '/src/' + n + '.ts'),
+  entryPoints: ['background', 'page', 'panel', 'mic', 'pcm'].map((n) => chrome + '/src/' + n + '.ts'),
   format: 'iife',
   outdir: chrome + '/dist',
 });
+await build({
+  ...defaults,
+  entryPoints: [chrome + '/src/transcriber.worker.ts'],
+  format: 'esm',
+  bundle: false,
+  outfile: chrome + '/dist/transcriber.js',
+});
+await stageMoonshine(chrome + '/dist/local-v1');
 // Old regression suites use these test-only aliases inside sandboxed documents.
 for (const [name, contents] of Object.entries({
   voice:

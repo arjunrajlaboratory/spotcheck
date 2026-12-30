@@ -503,6 +503,17 @@ small {
   opacity: 0.66;
   cursor: default;
 }
+#capture {
+  margin: 8px 0;
+  color: var(--green);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#level {
+  flex: 1;
+  min-width: 30px;
+  height: 15px;
+}
 .radio.plain {
   font-size: 14px;
   padding: 6px 0 4px;

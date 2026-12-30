@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
 
@@ -27,6 +27,27 @@ test('distribution • Chrome ships the extension name, tagline and all declared
     assert.ok(readFileSync(join(root, asset)).length > 0, asset);
   }
   panel.window.close();
+});
+
+test('distribution • Chrome ships the local worker, runtime and model without adding site access', () => {
+  const root = 'apps/chrome/dist';
+  const manifest = json(join(root, 'manifest.json'));
+  const policy = manifest.content_security_policy.extension_pages;
+  assert.match(policy, /'wasm-unsafe-eval'/);
+  assert.doesNotMatch(policy, /'unsafe-eval'|https?:/);
+  assert.deepEqual(manifest.host_permissions ?? [], []);
+  for (const asset of [
+    'transcriber.js',
+    'pcm.js',
+    'local-v1/transformers.min.js',
+    'local-v1/ort-wasm-simd-threaded.jsep.mjs',
+    'local-v1/ort-wasm-simd-threaded.jsep.wasm',
+    'local-v1/moonshine/tokenizer.json',
+    'local-v1/moonshine/onnx/encoder_model_quantized.onnx',
+    'local-v1/moonshine/onnx/decoder_model_merged_quantized.onnx',
+  ]) {
+    assert.ok(statSync(join(root, asset)).size > 0, asset);
+  }
 });
 
 test('distribution • private web package exposes its CLI and script under the current name', () => {

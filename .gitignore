@@ -2,6 +2,7 @@ node_modules/
 **/dist/
 .types/
 .test-build/
+.moonshine-cache/
 artifacts/
 .DS_Store
 *.log

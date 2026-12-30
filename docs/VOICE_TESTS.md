@@ -24,7 +24,7 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory examples
 
 Use one reviewer at a time. Pick a paragraph with two sentences. Call its second sentence **A** and a different paragraph **B**. Write down both opening phrases. Click outside input fields before testing Space. Begin with **Click a passage to talk** and **Review transcripts before saving** unchecked.
 
-Choose **On-device dictation** when available. Allow a US English language pack download only if desired. **Chrome default** in the extension and **Browser default** on the web may send audio to the browser’s transcription provider. Run that branch only if you agree to that processing. Never switch engines to work around a local-only requirement.
+For live tests choose **Chrome on device · Live** in the extension or **On-device dictation** on the web when available. Allow a US English language pack download only if desired. **Chrome default** in the extension and **Browser default** on the web may send audio to the browser’s transcription provider. Run that branch only if you agree to that processing. Never switch engines to work around a local-only requirement.
 
 ## Permissions and isolation
 
@@ -47,7 +47,7 @@ Point at A. Hold **Space**, wait for **Mic live**, speak naturally, and release 
 
 For each trial, compare the **saved** text with what you said. Ignore punctuation and capitalization. Record missing or substituted final words separately from mistakes earlier in the sentence. Check that just one note appears on A. If the result stays editable, log a draft before saving or canceling it.
 
-A normal release allows about **300 ms** for the last sound, then mutes input while waiting up to **five seconds** for final text. **Finishing…** may flash briefly. In a responsive foreground tab, investigate any run still stuck after six seconds. An incomplete transcript should remain editable. Silence should never create an empty card.
+For the two live engines, a normal release allows about **300 ms** for the last sound, then mutes input while waiting up to **five seconds** for final text. **Finishing…** may flash briefly. In a responsive foreground tab, investigate any run still stuck after six seconds. An incomplete transcript should remain editable. Silence should never create an empty card.
 
 A complete result retains both ending words in all 12 trials. Report each miss. If immediate release loses endings more often than the delayed control, rerun on the same device and engine. This comparison helps distinguish release timing from general recognition quality.
 
@@ -65,10 +65,20 @@ A complete result retains both ending words in all 12 trials. Report each miss. 
 
 ## Engine and device checks
 
-- **V13 · Technical vocabulary.** In local mode, say “Label the control image with chromatin and SOX10.” Run three times. In the extension, add `chromatin, SOX10` under **Technical terms** and repeat. An application embedding the web package can pass `terms: ['chromatin', 'SOX10']` to `enableReview`. The stock web panel has no vocabulary field. Record exact spellings and the number correct before and after. Hints are model-dependent. An unsupported hint should leave a usable retry or typed fallback.
+- **V13 · Technical vocabulary.** In Chrome’s local live mode, say “Label the control image with chromatin and SOX10.” Run three times. In the extension, add `chromatin, SOX10` under **Technical terms** and repeat. An application embedding the web package can pass `terms: ['chromatin', 'SOX10']` to `enableReview`. The stock web panel has no vocabulary field. Record exact spellings and the number correct before and after. Hints are model-dependent. An unsupported hint should leave a usable retry or typed fallback.
 - **V14 · Offline.** With the English pack installed and the page loaded, repeat V5 once on an isolated test machine without internet access. Keep localhost available. Expect local recognition to work or explain its unavailability without choosing a remote service. If testing browser default, accept a valid result or a clear network error with no invented card. Reconnect and retry. A web page’s offline simulator alone cannot establish whether a browser speech service uses the network.
 - **V15 · Lost input.** If a spare removable test microphone is available, disconnect it while dictating. Observe the warning and whether any partial text is editable. Reconnect and enable voice again. Pass if capture stops, partial words never silently become a completed note, and the next recording works. Skip this test on shared equipment.
-- **V16 · Stuck recording.** In the extension, use **Dictate** and leave the foreground tab focused. With a stopwatch, read harmless text continuously for up to 90 seconds without pressing **Stop**. The shared controller requests an immediate stop at 90 seconds, with up to five further seconds for finalization. Verify live capture ends and the UI settles. A recognizer that ends earlier leaves watchdog coverage **Blocked** in this live run. If capture persists, press Esc, disconnect and log a failure. The fake-clock test checks the exact timer independently.
+- **V16 · Stuck recording.** With live dictation in the extension, use **Dictate** and leave the foreground tab focused. With a stopwatch, read harmless text continuously for up to 90 seconds without pressing **Stop**. The shared controller requests an immediate stop at 90 seconds, with up to five further seconds for finalization. Verify live capture ends and the UI settles. A recognizer that ends earlier leaves watchdog coverage **Blocked** in this live run. If capture persists, press Esc, disconnect and log a failure. The fake-clock test checks the exact timer independently.
+
+## V17 · Moonshine in the Chrome extension
+
+1. Start a new session. Confirm that a live Chrome engine is selected initially. Choose **Moonshine · On device**. Enable voice and wait for **Voice ready**. Check that there is no language pack prompt or vocabulary field for this engine.
+2. Hold Space over A and say “Move this to the next paragraph.” The meter and timer should move while you speak. Release on the last syllable. Expect **Transcribing on device…**, followed by one complete comment. Immediately after **Voice ready**, repeat over B with a different sentence. Alternate for five notes without reloading. Confirm that the passage, text and ending match on every note. Repeat V5 for the timing comparison. Moonshine allows up to 45 seconds for local inference.
+3. Repeat V6–V12. Also read continuously using **Dictate** for 30 seconds. Check for an automatic stop at 28 seconds, one result, and no text leaking into a fresh note. A silent input with zero signal should show an error and create no card.
+4. With the installed extension and fixture already loaded, repeat two notes offline. Disconnect voice. In a separate throwaway copy of the extension, omit the decoder file in `local-v1/moonshine/onnx` and enable Moonshine. Expect a setup error and a usable text field. No other engine should start. Return to the complete installation.
+5. Under **⋯ → Voice settings**, choose a live engine you are comfortable using. Confirm that interim words can appear again, and that no Moonshine timer or late result survives the switch.
+
+For a separate offline model check after building, run `node tests/moonshine-smoke.mjs /path/to/sample.wav "expected words"` with a non-sensitive 16 kHz mono PCM16 WAV clip. This runs the packaged worker twice with local files and prints the results in the terminal. The optional second argument is a case-insensitive regular expression. This check bypasses the microphone and Chrome UI.
 
 ## Record results and clean up
 

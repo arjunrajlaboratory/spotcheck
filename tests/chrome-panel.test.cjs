@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const read = (name) => fs.readFileSync(path.join(__dirname, '../apps/chrome/dist', name), 'utf8');
@@ -29,10 +30,96 @@ function bus() {
 const sample =
   '<title>My draft</title><body><main><section data-message-author-role="assistant"><h1>New findings</h1><p id="one">First claim from scRNA-seq.</p><p id="two">Second claim.</p><p>Extra source material.</p><button>Button omitted</button></section></main></body>';
 
+// Test the packaged capture and panel code with a synthetic microphone and
+// controllable worker replies. No hardware access or speech downloads here.
+function installAudio(win, audio) {
+  const node = () => ({ connect() {}, disconnect() {} });
+  win.AudioContext = class {
+    sampleRate = 16000;
+    state = 'running';
+    destination = {};
+    async resume() {}
+    async close() {
+      this.state = 'closed';
+    }
+    createMediaStreamSource() {
+      return node();
+    }
+    createScriptProcessor() {
+      return (audio.processor = node());
+    }
+  };
+  win.Worker = class extends win.EventTarget {
+    constructor(url, options) {
+      super();
+      this.url = String(url);
+      this.type = options.type;
+      audio.workers.push(this);
+    }
+    postMessage(data, transfer = []) {
+      audio.requests.push(structuredClone(data, { transfer: transfer.transfer || transfer }));
+    }
+    send(data) {
+      const event = new win.MessageEvent('message', { data });
+      this.onmessage?.(event);
+      this.dispatchEvent(event);
+    }
+    terminate() {
+      this.terminated = true;
+    }
+  };
+  // Run the packaged audio processor when the host offers AudioWorklet.
+  // Otherwise the same tests exercise the ScriptProcessor fallback above.
+  audio.useWorklet = () => {
+    let processor;
+    win.AudioContext.prototype.audioWorklet = {
+      async addModule(url) {
+        assert.equal(url, 'chrome-extension://demo/pcm.js');
+        vm.runInNewContext(read('pcm.js'), {
+          AudioWorkletProcessor: class {
+            port = {};
+          },
+          registerProcessor(name, ctor) {
+            processor = { name, ctor };
+          },
+        });
+      },
+    };
+    win.AudioWorkletNode = class {
+      port = { close() {} };
+      constructor(context, name) {
+        assert.equal(name, processor.name);
+        const capture = new processor.ctor();
+        capture.port.postMessage = (data) => this.port.onmessage({ data });
+        this.port.postMessage = (data) => capture.port.onmessage({ data });
+        audio.processor = this;
+        audio.feedWorklet = (samples) => capture.process([[samples]]);
+      }
+      connect() {}
+      disconnect() {}
+    };
+  };
+  audio.speak = () => {
+    const pcm = win.Float32Array.from({ length: 1024 }, (_, i) => 0.1 * Math.sin(i / 4));
+    for (let i = 0; i < 16; i++) {
+      if (audio.feedWorklet) audio.feedWorklet(pcm);
+      else
+        audio.processor.onaudioprocess({
+          inputBuffer: { getChannelData: () => pcm },
+          outputBuffer: { getChannelData: () => new win.Float32Array(1024) },
+        });
+    }
+  };
+}
+
 // Real panel, formatter, page adapter, and voice engine in two isolated DOMs.
 // Chrome APIs, page layout, clipboard, and sound capture are test doubles.
-async function setup(t, { request = true, restricted = false, permission = 'granted', prefs = {} } = {}) {
+async function setup(
+  t,
+  { request = true, restricted = false, permission = 'granted', prefs = {} } = {}
+) {
   const errors = [],
+    audio = { workers: [], requests: [] },
     injections = [],
     records = [],
     sent = [],
@@ -73,7 +160,9 @@ async function setup(t, { request = true, restricted = false, permission = 'gran
     },
     async set(obj) {
       Object.assign(data, clone(obj));
-      changes.emit(Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, { newValue: clone(v) }])));
+      changes.emit(
+        Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, { newValue: clone(v) }]))
+      );
     },
     async remove(key) {
       delete data[key];
@@ -147,6 +236,7 @@ async function setup(t, { request = true, restricted = false, permission = 'gran
       this.dispatchEvent(new win.Event('close'));
     };
     win.SpeechRecognition = Recognition;
+    installAudio(win, audio);
     win.SpeechRecognitionPhrase = class {
       constructor(phrase) {
         this.phrase = phrase;
@@ -250,6 +340,7 @@ async function setup(t, { request = true, restricted = false, permission = 'gran
   else await sleep(40);
   return {
     page,
+    audio,
     $,
     hover,
     key,
@@ -368,6 +459,7 @@ test('panel • local voice, delayed final word, second Space, then blur and par
   a.key(' ');
   await sleep(10);
   const recognition = a.sessions[0];
+  assert.equal(a.audio.workers.length, 0, 'Chrome live does not start Moonshine');
   assert.ok(recognition.processLocally);
   assert.equal(recognition.quality, 'dictation');
   assert.ok(recognition.phrases.some((p) => p.phrase === 'CYFER'));
@@ -407,6 +499,201 @@ test('panel • local voice, delayed final word, second Space, then blur and par
   assert.equal($('count').textContent, '2');
   $('pause').click();
   assert.equal(a.tracks[0].readyState, 'ended');
+});
+
+async function chooseMoonshine(a, { review = false, fail = false } = {}) {
+  const { $, audio } = a;
+  $('voice').click();
+  await wait(() => !$('local').disabled, 'Chrome did not finish checking its language pack');
+  assert.ok($('local').checked);
+  $('moonshine').click();
+  assert.ok($('terms').hidden);
+  assert.equal(audio.workers.length, 0);
+  assert.equal(a.tracks.length, 0);
+  $('check').checked = review;
+  $('connect').click();
+  await wait(() => audio.requests.some((r) => r.type === 'load'), 'no Moonshine model load');
+  const worker = audio.workers[0];
+  assert.equal(worker.url, 'chrome-extension://demo/transcriber.js');
+  assert.equal(worker.type, 'module');
+  if (fail) {
+    worker.send({ type: 'error', message: 'Model unavailable' });
+    await wait(() => !$('voiceError').hidden, 'model error was not shown');
+  } else {
+    worker.send({ type: 'ready' });
+    await wait(() => $('voice').textContent === 'Voice ready', 'Moonshine did not connect');
+    assert.equal(a.data.spotCheckVoice.engine, 'moonshine');
+    assert.equal(a.tracks.at(-1).enabled, false);
+  }
+  return worker;
+}
+
+async function recordClip(a) {
+  const { audio, $ } = a;
+  const start = audio.requests.length;
+  a.key(' ');
+  await wait(() => a.tracks.at(-1)?.enabled && audio.processor, 'no local capture');
+  audio.speak();
+  assert.equal($('capture').hidden, false);
+  assert.ok($('level').value > 0);
+  assert.equal(audio.requests.length, start, 'Moonshine should process after release');
+  assert.equal($('note').value, '');
+  a.key(' ', 'keyup');
+  await sleep(15);
+  assert.equal(a.tracks.at(-1).enabled, true, 'missing tail for the final word');
+  await wait(() => audio.requests.length > start, 'recording was not sent to Moonshine');
+  assert.equal(a.tracks.at(-1).enabled, false);
+  const job = audio.requests[start];
+  assert.equal(job.type, 'transcribe');
+  assert.ok(job.samples instanceof Float32Array && job.samples.length >= 16000);
+  assert.ok(job.samples.some((x) => x > 0.01));
+  return job.id;
+}
+
+test('panel • opt-in Moonshine locks the quote, mutes after release and ignores stale results', async (t) => {
+  const a = await setup(t),
+    $ = a.$;
+  a.audio.useWorklet();
+  const worker = await chooseMoonshine(a);
+  assert.ok(a.audio.workers.length === 1);
+  a.hover('#one');
+  const id = await recordClip(a);
+  assert.ok(a.audio.feedWorklet, 'the packaged worklet must process the clip');
+  a.hover('#two');
+  await sleep(15);
+  assert.match($('quote').textContent, /First claim/);
+  assert.equal($('count').textContent, '0');
+  worker.send({ type: 'result', id, text: 'Check the sample size.' });
+  await wait(() => $('count').textContent === '1', 'first local note did not save');
+  assert.match($('scroll').textContent, /First claim/);
+  assert.match($('scroll').textContent, /Check the sample size/);
+  await wait(() => /Second claim/.test($('quote').textContent), 'hover did not resume');
+  const second = await recordClip(a);
+  assert.notEqual(second, id);
+  worker.send({ type: 'result', id, text: 'Ignore duplicate.' });
+  worker.send({ type: 'result', id: second, text: 'Please cite this.' });
+  await wait(() => $('count').textContent === '2', 'second local note did not save');
+  assert.match($('scroll').textContent, /Second claim/);
+  assert.match($('scroll').textContent, /Please cite this/);
+  assert.doesNotMatch($('scroll').textContent, /Ignore duplicate/);
+  assert.equal(a.tracks.length, 1);
+  assert.equal(a.sessions.length, 0);
+  assert.doesNotMatch(JSON.stringify([a.data, a.sent]), /"samples"/);
+  $('pause').click();
+  assert.equal(a.tracks[0].readyState, 'ended');
+});
+
+test('panel • Moonshine honors review before saving and can switch back to live Chrome', async (t) => {
+  const a = await setup(t),
+    $ = a.$;
+  const worker = await chooseMoonshine(a, { review: true });
+  a.hover('#one');
+  const id = await recordClip(a);
+  worker.send({ type: 'result', id, text: 'Draft.' });
+  await wait(() => $('note').value === 'Draft.', 'draft not shown');
+  assert.equal($('count').textContent, '0');
+  a.type('Edited before save.');
+  $('save').click();
+  assert.match($('scroll').textContent, /Edited before save/);
+  $('more').click();
+  $('preferences').click();
+  await wait(() => !$('local').disabled, 'no live settings');
+  assert.ok($('moonshine').checked);
+  $('browser').click();
+  $('connect').click();
+  await wait(() => !$('settings').open, 'failed to switch to browser speech');
+  assert.equal(a.data.spotCheckVoice.engine, 'browser');
+  a.hover('#two');
+  a.key(' ');
+  await wait(() => a.sessions.length === 1, 'live Chrome did not resume');
+  a.sessions[0].say('Live interim');
+  assert.equal($('note').value, 'Live interim');
+});
+
+test('panel • cancelling pending Moonshine discards its late transcript', async (t) => {
+  const a = await setup(t);
+  const worker = await chooseMoonshine(a);
+  a.hover('#one');
+  const id = await recordClip(a);
+  a.$('cancel').click();
+  worker.send({ type: 'result', id, text: 'Cancelled.' });
+  await sleep(15);
+  assert.equal(a.$('count').textContent, '0');
+  assert.equal(a.$('note').value, '');
+  assert.equal(a.tracks.at(-1).enabled, false);
+  assert.equal(a.sessions.length, 0);
+});
+
+test('panel • Esc during Moonshine capture blocks queued worklet audio and release', async (t) => {
+  const a = await setup(t);
+  a.audio.useWorklet();
+  await chooseMoonshine(a);
+  a.hover('#one');
+  a.key(' ');
+  await wait(() => a.audio.processor?.port.onmessage, 'audio processor not ready');
+  const late = a.audio.processor.port.onmessage;
+  a.audio.speak();
+  a.key('Escape');
+  await wait(() => !a.tracks[0].enabled, 'Esc did not mute capture');
+  assert.equal(a.audio.processor.port.onmessage, null);
+  assert.equal(a.audio.feedWorklet(new Float32Array(128)), false, 'processor should stop');
+  late({ data: new Float32Array(128).fill(0.5) });
+  a.key(' ', 'keyup');
+  await sleep(340);
+  assert.equal(a.audio.requests.length, 1, 'cancelled audio sent for inference');
+  assert.equal(a.$('count').textContent, '0');
+  assert.equal(a.$('capture').hidden, true);
+});
+
+test('panel • closing settings during a switch to Moonshine cannot resume the old live service', async (t) => {
+  const a = await setup(t),
+    $ = a.$;
+  await a.enable(false);
+  $('more').click();
+  $('preferences').click();
+  $('moonshine').click();
+  $('connect').click();
+  await wait(() => a.audio.requests.length, 'model load did not start');
+  const worker = a.audio.workers[0];
+  assert.equal(a.tracks[0].readyState, 'ended');
+  $('settings').close();
+  worker.send({ type: 'ready' });
+  await sleep(15);
+  assert.ok(worker.terminated);
+  assert.equal(a.tracks.length, 1, 'late setup opened another microphone');
+  a.hover('#one');
+  a.key(' ');
+  await sleep(15);
+  assert.equal(a.sessions.length, 0);
+  assert.equal($('voice').textContent, 'Enable voice');
+});
+
+test('panel • a failed Moonshine setup never silently selects browser recognition', async (t) => {
+  const a = await setup(t);
+  await chooseMoonshine(a, { fail: true });
+  assert.ok(a.$('settings').open);
+  assert.ok(a.$('moonshine').checked);
+  assert.ok(a.tracks.every((track) => !track.enabled || track.readyState === 'ended'));
+  assert.equal(a.sessions.length, 0);
+  assert.equal(a.$('count').textContent, '0');
+});
+
+test('panel • no audio and a worker error leave no blank note or browser recognition', async (t) => {
+  const a = await setup(t),
+    $ = a.$;
+  const worker = await chooseMoonshine(a);
+  a.hover('#one');
+  a.key(' ');
+  await wait(() => a.tracks.at(-1).enabled, 'microphone did not start');
+  a.blur();
+  await wait(() => !$('note').readOnly, 'silent capture stayed locked');
+  assert.equal(a.audio.requests.length, 1, 'empty audio should never reach the model');
+  const id = await recordClip(a);
+  worker.send({ type: 'error', id, message: 'Transcription failed.' });
+  assert.equal($('note').value, '');
+  assert.equal($('count').textContent, '0');
+  assert.equal(a.sessions.length, 0);
+  assert.equal(a.tracks.at(-1).enabled, false);
 });
 
 test('panel • review-before-save and extension-scoped mic permission handshake', async (t) => {
@@ -528,7 +815,10 @@ test('integrated • a sentence keeps its paragraph context, identity and precis
   assert.match(a.records[0], /Paragraph 1 · Sentence 2/);
   assert.match(a.records[0], /Selection: 13–40/);
   assert.match(a.records[0], /> This result needs evidence\./);
-  assert.match(a.records[0], /Paragraph context\n> First claim. This result needs evidence. Last claim./);
+  assert.match(
+    a.records[0],
+    /Paragraph context\n> First claim. This result needs evidence. Last claim./
+  );
   $('scroll').querySelector('article button').click();
   await sleep(15);
   assert.equal($('quote').textContent, 'This result needs evidence.');

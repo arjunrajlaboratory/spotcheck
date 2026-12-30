@@ -33,12 +33,13 @@ Links and other standard page controls keep their usual behavior. Dragging pins 
 
 ## Voice and privacy
 
-SpotCheck uses Chrome’s Web Speech API in US English. It does not require an API key, record audio files or use the camera. The extension requests temporary access to the tab you activate. The page does not receive the extension’s microphone permission.
+Chrome live dictation is the default. Choose a different engine under **⋯ → Voice settings**. Your choice lasts for this browser session. SpotCheck does not require an API key, save audio files or use the camera. The extension requests temporary access to the tab you activate. The page does not receive the extension’s microphone permission.
 
-- **On-device dictation** is offered when Chrome supports it. Chrome may offer to download an English language pack. For specialized vocabulary, add comma-separated names in **Technical terms**. Where supported, SpotCheck hints at these terms and words from the passage.
-- **Chrome default** may send audio to Chrome’s speech provider. For sensitive material, use on-device mode or type.
+- **Chrome on device · Live** uses Chrome’s local US English recognizer when available. Chrome may offer to download an English language pack. For specialized vocabulary, add comma-separated names in **Technical terms**. Where supported, SpotCheck hints at these terms and words from the passage.
+- **Chrome default · Live** shows words as you speak and may send audio to Chrome’s speech provider. For sensitive material, choose a local engine or type.
+- **Moonshine · On device** uses the bundled Moonshine Base Q8 model for English. Watch the level meter while you speak. Release Space or click Stop to transcribe on your computer. The recording ends automatically at 28 seconds. Audio stays in memory during processing. Moonshine works offline without a Chrome speech pack and never falls back to a remote service. It does not support vocabulary hints.
 - Check **Review transcripts before saving** to proofread every voice note. You can change this from the three-dot menu under **Voice settings**.
-- The mic stays live for 0.3 seconds after release to catch the final syllable. It then mutes while SpotCheck waits up to five seconds for final wording. Incomplete text stays editable. Esc cancels immediately. A connection indicator may remain while voice is ready. Click **Voice ready** to disconnect.
+- The mic stays live for 0.3 seconds after release to catch the final syllable. It then mutes. Chrome live waits up to five seconds for final wording and leaves incomplete text editable. Moonshine shows **Transcribing on device…** until the text is ready. Esc cancels immediately. A connection indicator may remain while voice is ready. Click **Voice ready** to disconnect.
 
 ## Other shortcuts
 
