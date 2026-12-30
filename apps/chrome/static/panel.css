@@ -372,6 +372,21 @@ textarea {
   padding: 7px 8px;
   resize: none;
 }
+#note::placeholder {
+  font-size: 14px;
+  line-height: 1.35;
+}
+@media (min-width: 430px) {
+  #writing:not(.open) #note {
+    height: 38px;
+  }
+}
+@media (max-width: 292px) {
+  #writing:not(.open) #micText,
+  header h1 img {
+    display: none;
+  }
+}
 #writing.open {
   display: block;
 }
@@ -551,7 +566,13 @@ body.setup {
 .setup h3 {
   font-size: 25px;
 }
-@media (max-width: 335px) {
+@media (max-width: 360px) {
+  header h1 {
+    font-size: 20px;
+  }
+  header > .row {
+    gap: 4px;
+  }
   #copy svg,
   #writing.open #mic svg {
     display: none;
@@ -571,6 +592,14 @@ body.setup {
   }
   #hint {
     font-size: 12px;
+  }
+}
+@media (max-width: 292px) {
+  header h1 {
+    font-size: 18px;
+  }
+  header > .row {
+    gap: 2px;
   }
 }
 @media (max-height: 580px) {

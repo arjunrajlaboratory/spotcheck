@@ -19,7 +19,7 @@ rmSync('.types', { force: true, recursive: true });
 execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], {
   stdio: 'inherit',
 });
-for (const dir of [...workspaces.map((w) => w + '/dist'), '.test-build']) {
+for (const dir of [...workspaces.map((w) => w + '/dist'), 'apps/static/dist', '.test-build']) {
   rmSync(dir, { force: true, recursive: true });
   mkdirSync(dir, { recursive: true });
 }
@@ -48,8 +48,8 @@ const web = 'packages/web';
 for (const file of readdirSync(web + '/dist').filter((n) => n.endsWith('.d.ts'))) {
   const path = join(web, 'dist', file);
   const text = readFileSync(path, 'utf8')
-    .replaceAll('@arjunrajlaboratory/glance-core', './core/index.js')
-    .replaceAll('@arjunrajlaboratory/glance-voice', './voice/index.js');
+    .replaceAll('@arjunrajlaboratory/spotcheck-core', './core/index.js')
+    .replaceAll('@arjunrajlaboratory/spotcheck-voice', './voice/index.js');
   writeFileSync(path, text);
 }
 for (const dep of ['core', 'voice'])
@@ -66,7 +66,7 @@ const embedded = {
 };
 const runtime = (await build({ ...embedded, entryPoints: [web + '/src/static.ts'] })).outputFiles[0].text;
 if (runtime.toLowerCase().includes('</script')) throw Error('Unexpected script terminator in runtime');
-const define = { __GLANCE_RUNTIME__: JSON.stringify(runtime) };
+const define = { __SPOTCHECK_RUNTIME__: JSON.stringify(runtime) };
 await build({
   ...defaults,
   entryPoints: [web + '/src/embed.ts'],
@@ -77,17 +77,16 @@ await build({
 const builder = (await build({ ...embedded, entryPoints: ['apps/static/builder.ts'], define }))
   .outputFiles[0].text;
 if (builder.toLowerCase().includes('</script')) throw Error('Unexpected script terminator in builder');
-mkdirSync('apps/static/dist', { recursive: true });
 writeFileSync(
-  'apps/static/dist/Glance-Static.html',
-  readFileSync('apps/static/index.html', 'utf8').replace('/* GLANCE_BUILDER */', () => builder)
+  'apps/static/dist/SpotCheck-Static.html',
+  readFileSync('apps/static/index.html', 'utf8').replace('/* SPOTCHECK_BUILDER */', () => builder)
 );
 await build({
   ...defaults,
   entryPoints: [web + '/src/index.ts'],
   format: 'iife',
-  globalName: 'Glance',
-  outfile: web + '/dist/glance.global.js',
+  globalName: 'SpotCheck',
+  outfile: web + '/dist/spotcheck.global.js',
 });
 cpSync(chrome + '/static', chrome + '/dist', { recursive: true });
 cpSync(chrome + '/README.md', chrome + '/dist/README.md');
@@ -100,9 +99,9 @@ await build({
 // Old regression suites use these test-only aliases inside sandboxed documents.
 for (const [name, contents] of Object.entries({
   voice:
-    "import {SpeechController} from '@arjunrajlaboratory/glance-voice'; window.GlanceSpeech=SpeechController;",
+    "import {SpeechController} from '@arjunrajlaboratory/spotcheck-voice'; window.SpotCheckSpeech=SpeechController;",
   sentences:
-    "import {createSentenceDetector} from './packages/web/src/sentences.ts'; window.GlanceSentences=createSentenceDetector;",
+    "import {createSentenceDetector} from './packages/web/src/sentences.ts'; window.SpotCheckSentences=createSentenceDetector;",
 })) {
   await build({
     ...defaults,

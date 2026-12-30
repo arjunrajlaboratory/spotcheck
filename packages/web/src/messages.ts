@@ -1,15 +1,15 @@
-import type { GlanceTarget, GlanceNote } from '@arjunrajlaboratory/glance-core';
+import type { SpotCheckTarget, SpotCheckNote } from '@arjunrajlaboratory/spotcheck-core';
 
 export type CommandKey = 'spaceUp' | 'spaceDown' | 'escape' | 's' | 'k' | 'x' | 'm' | 'n';
 export type PageMessage =
   | { type: 'hello'; title: string; url: string }
-  | { type: 'target'; target: GlanceTarget | null }
+  | { type: 'target'; target: SpotCheckTarget | null }
   | { type: 'positions'; tops: Record<string, number>; height: number }
-  | { type: 'key'; key: CommandKey; target: GlanceTarget | null; immediate?: boolean }
-  | { type: 'move'; target: GlanceTarget }
+  | { type: 'key'; key: CommandKey; target: SpotCheckTarget | null; immediate?: boolean }
+  | { type: 'move'; target: SpotCheckTarget }
   | { type: 'missing' }
   | { type: 'sourceText'; scope: string; text: string; truncated: boolean }
-  | { type: 'startClick'; target: GlanceTarget }
+  | { type: 'startClick'; target: SpotCheckTarget }
   | { type: 'stopClick'; immediate: boolean };
 export type PanelMessage =
   | {
@@ -20,8 +20,8 @@ export type PanelMessage =
       clickTalk?: boolean;
       clickLive?: boolean;
     }
-  | { type: 'notes'; notes: Pick<GlanceNote, 'id' | 'target'>[] }
-  | { type: 'jump'; target: GlanceTarget }
+  | { type: 'notes'; notes: Pick<SpotCheckNote, 'id' | 'target'>[] }
+  | { type: 'jump'; target: SpotCheckTarget }
   | { type: 'scope'; wide: boolean }
   | { type: 'paragraphKey'; down: boolean; immediate?: boolean }
   | { type: 'release' }

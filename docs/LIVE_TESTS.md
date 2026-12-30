@@ -1,4 +1,4 @@
-# Glance live acceptance test
+# SpotCheck live acceptance test
 
 **Goal** — Hand a reviewer a single HTML report, have them flag a numerical discrepancy by pointing and speaking, recover from a mistaken selection and return a review that identifies exactly which text to change. Repeat on a regular webpage with the extension.
 
@@ -14,7 +14,7 @@ From the project root with Node 20+ and npm, run these commands. The server serv
 npm ci
 npm test
 npm run pack:local
-node packages/web/bin/glance-embed.mjs examples/stress-test.html examples/live-review.html
+node packages/web/bin/spotcheck-embed.mjs examples/stress-test.html examples/live-review.html
 python3 -m http.server 8765 --bind 127.0.0.1 --directory examples
 ```
 
@@ -22,11 +22,13 @@ If you have the prebuilt ZIP, you can begin with run A without installing anythi
 
 | Run | Actions | Initial result |
 | --- | --- | --- |
-| A · single file | Double-click `apps/static/dist/Glance-Static.html`. Drop in `examples/stress-test.html`. Choose **Download review copy**. Move only the downloaded HTML into an empty folder and open it in Chrome. | The ordinary article opens. A **Review** button appears. No mic prompt or side panel yet. Clicking **Review** opens one panel. No server is needed. |
-| B · inline web | Open [the CLI copy](http://127.0.0.1:8765/live-review.html). Choose **Review**. Leave the Glance extension off for this run. | Same article and one reviewer. Voice can be tried here if the browser blocks it on a local file. |
-| C · Chrome | Load `apps/chrome/dist` at `chrome://extensions` with **Developer mode → Load unpacked**. If updating an unpacked build, reload its card and refresh the page. Open [the original fixture](http://127.0.0.1:8765/stress-test.html?run=private731#top). Activate Glance from the toolbar. | Chrome opens the side panel with no notes or mic prompt. The original page has no embedded Review button. |
+| A · single file | Double-click `apps/static/dist/SpotCheck-Static.html`. Drop in `examples/stress-test.html`. Choose **Download review copy**. Move only the downloaded HTML into an empty folder and open it in Chrome. | The ordinary article opens. A **Review** button appears. No mic prompt or side panel yet. Clicking **Review** opens one panel. No server is needed. |
+| B · inline web | Open [the CLI copy](http://127.0.0.1:8765/live-review.html). Choose **Review**. Leave the SpotCheck extension off for this run. | Same article and one reviewer. Voice can be tried here if the browser blocks it on a local file. |
+| C · Chrome | Load `apps/chrome/dist` at `chrome://extensions` with **Developer mode → Load unpacked**. If updating an unpacked build, reload its card and refresh the page. Open [the original fixture](http://127.0.0.1:8765/stress-test.html?run=private731#top). Activate SpotCheck from the toolbar. | Chrome opens the side panel with no notes or mic prompt. The original page has no embedded Review button. |
 
 For each run start with an empty review. To reset a web run, export first and reload. For Chrome start in a fresh tab or use **⋯ → Clear this review** on the synthetic page only. Do not clear real work.
+
+**Check the installed build.** Chrome should list **SpotCheck — Point and Speak**. On both web and Chrome, hover over an ordinary sentence. The empty comment field should show “More of a comment than a question…” in full, even with a narrow side panel. Press N, type a word and cancel. The placeholder should return and should never be saved as a note. Verify the Chrome extension still responds to its configured shortcut. If testing an upgrade, try feeding an older review-enabled HTML copy into the converter and expect a warning about an existing reviewer.
 
 ## 2. Walk through one complete review
 
@@ -76,16 +78,16 @@ Run these cases on a fresh copy. Unless specified, repeat in both embedded and e
 For A14, create a separate copy of the fixture next to the original, and put these two lines immediately before its closing body tag. Open it directly from disk with the extension off. The script path is relative to `examples/`.
 
 ```html
-<script src="../packages/web/dist/glance.global.js"></script>
-<script>Glance.enableReview({ root: document.querySelector('main') })</script>
+<script src="../packages/web/dist/spotcheck.global.js"></script>
+<script>SpotCheck.enableReview({ root: document.querySelector('main') })</script>
 ```
 
 ## 4. Test the converter and Mycelium
 
-- **Local conversion.** With a trusted self-contained input, use the file picker in a browser with network requests disabled. Open the result from disk in an empty folder. Verify the figures, article and typed comments still work. Check the network panel for requests introduced by Glance. Browser speech and original report scripts have separate network behavior.
+- **Local conversion.** With a trusted self-contained input, use the file picker in a browser with network requests disabled. Open the result from disk in an empty folder. Verify the figures, article and typed comments still work. Check the network panel for requests introduced by SpotCheck. Browser speech and original report scripts have separate network behavior.
 - **Invalid files.** Try an empty HTML file, a non-HTML file, multiple files, invalid UTF-8, an already embedded copy and an HTML file with `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`. The picker must show an error and disable any stale download. Do not remove a security policy. Run the CLI twice with the same destination. The second run must exit unsuccessfully and leave both files intact.
 - **Mycelium.** Use a trusted example with figures, embedded data and slides. Run its normal report checker on both files. Compare values, links, print preview and slide count. Enter presentation before opening Review. Confirm Space and arrows navigate and Esc exits. Open Review, save one note, then present again. The overlay should disappear. On exit the same note should remain and hover should resume. Manually pause, enter and exit presentation again. The reviewer must remain paused.
-- **Packaging.** From an empty directory, install only the web tarball using `npm install --offline /absolute/path/to/arjunrajlaboratory-glance-1.2.0.tgz`. Run `./node_modules/.bin/glance-embed /absolute/path/to/stress-test.html ./check.html`. Open the result and repeat steps 1–4. No private registry or sibling checkout should be required.
+- **Packaging.** From an empty directory, install only the web tarball using `npm install --offline /absolute/path/to/arjunrajlaboratory-spotcheck-1.3.0.tgz`. Run `./node_modules/.bin/spotcheck-embed /absolute/path/to/stress-test.html ./check.html`. Open the result and repeat steps 1–4. No private registry or sibling checkout should be required.
 
 ## 5. Voice, reporting and cleanup
 

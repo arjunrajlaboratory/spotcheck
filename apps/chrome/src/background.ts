@@ -5,7 +5,7 @@ chrome.action.onClicked.addListener((tab) => {
   // Call open synchronously in the original user gesture. Both a cold and an
   // already open panel will pick up the same request from session storage.
   void chrome.sidePanel.open({ windowId }).catch(() => {
-    void chrome.action.setTitle({ tabId: id, title: 'Open Glance in Chrome’s side panel and retry' });
+    void chrome.action.setTitle({ tabId: id, title: 'Open SpotCheck in Chrome’s side panel and retry' });
   });
   void chrome.storage.session.set({
     ['open:' + windowId]: { tabId: id, serial: crypto.randomUUID() },

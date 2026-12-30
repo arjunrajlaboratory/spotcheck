@@ -3,14 +3,14 @@
 import { enableReview, type ReviewHandle } from './index.js';
 
 function start() {
-  if (document.querySelector('[data-glance-launcher]')) return;
+  if (document.querySelector('[data-spotcheck-launcher],[data-glance-launcher]')) return;
   const body = document.body;
   if (!body) return;
   const sci = !!document.getElementById('sci-report-runtime');
   const root = sci ? (document.querySelector('main#main') ?? body) : body;
   const launcher = document.createElement('div');
-  launcher.setAttribute('data-glance-launcher', '');
-  launcher.setAttribute('data-glance-ignore', '');
+  launcher.setAttribute('data-spotcheck-launcher', '');
+  launcher.setAttribute('data-spotcheck-ignore', '');
   const shadow = launcher.attachShadow({ mode: 'open' });
   shadow.innerHTML = `<style>
     :host{all:initial;position:fixed;z-index:2147483646;right:20px;bottom:20px}
@@ -18,7 +18,7 @@ function start() {
       font:600 14px/1.35 system-ui,sans-serif;padding:11px 18px;border-radius:30px;box-shadow:0 3px 14px #112d2638}
     button:hover{background:#074c3e}button:focus-visible{outline:3px solid #6bd6bb;outline-offset:3px}
     @media print{:host{display:none!important}}
-    </style><button type="button" aria-label="Review this report">
+    </style><button type="button" aria-label="Review this report" title="SpotCheck · Review at the speed of thought.">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2Z"/><path d="M7 8h10M7 12h6"/></svg>Review</button>`;
   body.appendChild(launcher);
   const button = shadow.querySelector('button')!;
@@ -50,7 +50,7 @@ function start() {
     if (sci) {
       const style = document.createElement('style');
       style.textContent =
-        '@media screen and (min-width:900px){body:not(.presenting):has(> [data-glance-panel]:not([data-paused])){margin-right:370px}}';
+        '@media screen and (min-width:900px){body:not(.presenting):has(> [data-spotcheck-panel]:not([data-paused])){margin-right:370px}}';
       document.head.appendChild(style);
     }
   };

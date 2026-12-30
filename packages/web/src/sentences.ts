@@ -1,6 +1,6 @@
-import { boundaries, excerpt } from '@arjunrajlaboratory/glance-core';
+import { boundaries, excerpt } from '@arjunrajlaboratory/spotcheck-core';
 
-export interface GlanceSentenceHit {
+export interface SpotCheckSentenceHit {
   start: number;
   end: number;
   index: number;
@@ -8,7 +8,7 @@ export interface GlanceSentenceHit {
 }
 
 export interface SentenceDetector {
-  at(el: Element, x: number, y: number): GlanceSentenceHit | null;
+  at(el: Element, x: number, y: number): SpotCheckSentenceHit | null;
   reset(): void;
 }
 interface Run {
@@ -18,7 +18,7 @@ interface Run {
 interface Sentence {
   first: number;
   limit: number;
-  hit: GlanceSentenceHit;
+  hit: SpotCheckSentenceHit;
 }
 
 function measure(el: Element, ignore: string) {

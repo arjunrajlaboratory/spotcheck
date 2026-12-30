@@ -4,10 +4,10 @@
     "module": "ESNext", "moduleResolution": "Bundler",
     "types": ["chrome"], "skipLibCheck": true, "noEmitOnError": true,
     "baseUrl": ".", "paths": {
-      "@arjunrajlaboratory/glance-core": ["packages/core/src/index.ts"],
-      "@arjunrajlaboratory/glance-voice": ["packages/voice/src/index.ts"],
-      "@arjunrajlaboratory/glance": ["packages/web/src/index.ts"],
-      "@arjunrajlaboratory/glance/page": ["packages/web/src/page.ts"]
+      "@arjunrajlaboratory/spotcheck-core": ["packages/core/src/index.ts"],
+      "@arjunrajlaboratory/spotcheck-voice": ["packages/voice/src/index.ts"],
+      "@arjunrajlaboratory/spotcheck": ["packages/web/src/index.ts"],
+      "@arjunrajlaboratory/spotcheck/page": ["packages/web/src/page.ts"]
     },
     "declaration": true, "emitDeclarationOnly": true,
     "rootDir": ".", "outDir": ".types", "forceConsistentCasingInFileNames": true

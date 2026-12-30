@@ -1,14 +1,16 @@
-# Glance for Chrome
+# SpotCheck — Point and Speak
+
+*Review at the speed of thought.*
 
 Point at a sentence or figure and hold Space to comment. A soft outline shows the paragraph, and a stronger highlight shows the sentence you’re commenting on. When you finish, copy the review into an agent.
 
 ## Install once
 
-1. Use desktop Chrome 135 or later. If you downloaded the ZIP, unzip it and keep the Glance-Chrome folder somewhere stable.
+1. Use desktop Chrome 135 or later. If you downloaded the ZIP, unzip it and keep the SpotCheck-Chrome folder somewhere stable.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the folder that directly contains `manifest.json`.
-3. Pin Glance from the puzzle-piece menu. On a regular webpage, click its icon. The suggested shortcut is Option Shift G on Mac or Alt Shift G elsewhere. Chrome lets you change it at `chrome://extensions/shortcuts`.
+3. Pin SpotCheck from the puzzle-piece menu. On a regular webpage, click its icon. The suggested shortcut is Option Shift G on Mac or Alt Shift G elsewhere. Chrome lets you change it at `chrome://extensions/shortcuts`.
 
-For an existing installation, copy or export open reviews first. Replace the files inside your existing extension folder and click the reload icon on the Glance card at `chrome://extensions`. Activate Glance again on your page.
+**Upgrading an unpacked installation** — Copy or export open reviews first. Keep the same folder Chrome originally loaded, even if its name still says Glance. Copy the contents of the new SpotCheck-Chrome folder into it, with `manifest.json` directly inside the original folder. At `chrome://extensions`, click reload on the existing card. It should now read **SpotCheck — Point and Speak**. Refresh your article and activate SpotCheck again.
 
 ## Review
 
@@ -19,7 +21,7 @@ For an existing installation, copy or export open reviews first. Replace the fil
 5. Choose **Copy review** if your agent already has the draft. It includes the title, address without query or fragment, passage locations, quotes and comments. Sentence notes include a separate excerpt of up to 600 characters of paragraph context. Ranges include UTF-16 offsets with an exclusive end. For a local file, the path is omitted.
 6. Choose **Copy with source** to include the response or article at your pointer, falling back to the main content or page text. Check the editable preview for scope and private details before copying. The limit is 100,000 source characters. Images are represented by available captions or descriptions. Nothing is sent to an agent automatically.
 
-**Copy or export before closing the tab.** Reviews are kept per tab and page in Chrome session storage. The three-dot menu offers **Save review as Markdown**. Pause or close the panel to restore page shortcuts. After navigating, click Glance again to reconnect.
+**Copy or export before closing the tab.** Reviews are kept per tab and page in Chrome session storage. The three-dot menu offers **Save review as Markdown**. Pause or close the panel to restore page shortcuts. After navigating, click SpotCheck again to reconnect.
 
 ## Optional click-to-talk
 
@@ -31,12 +33,12 @@ Links and other standard page controls keep their usual behavior. Dragging pins 
 
 ## Voice and privacy
 
-Glance uses Chrome’s Web Speech API in US English. It does not require an API key, record audio files or use the camera. The extension requests temporary access to the tab you activate. The page does not receive the extension’s microphone permission.
+SpotCheck uses Chrome’s Web Speech API in US English. It does not require an API key, record audio files or use the camera. The extension requests temporary access to the tab you activate. The page does not receive the extension’s microphone permission.
 
-- **On-device dictation** is offered when Chrome supports it. Chrome may offer to download an English language pack. For specialized vocabulary, add comma-separated names in **Technical terms**. Where supported, Glance hints at these terms and words from the passage.
+- **On-device dictation** is offered when Chrome supports it. Chrome may offer to download an English language pack. For specialized vocabulary, add comma-separated names in **Technical terms**. Where supported, SpotCheck hints at these terms and words from the passage.
 - **Chrome default** may send audio to Chrome’s speech provider. For sensitive material, use on-device mode or type.
 - Check **Review transcripts before saving** to proofread every voice note. You can change this from the three-dot menu under **Voice settings**.
-- The mic stays live for 0.3 seconds after release to catch the final syllable. It then mutes while Glance waits up to five seconds for final wording. Incomplete text stays editable. Esc cancels immediately. A connection indicator may remain while voice is ready. Click **Voice ready** to disconnect.
+- The mic stays live for 0.3 seconds after release to catch the final syllable. It then mutes while SpotCheck waits up to five seconds for final wording. Incomplete text stays editable. Esc cancels immediately. A connection indicator may remain while voice is ready. Click **Voice ready** to disconnect.
 
 ## Other shortcuts
 
@@ -52,4 +54,4 @@ Glance uses Chrome’s Web Speech API in US English. It does not require an API 
 
 ## Page support
 
-Glance works on ordinary top-level HTML pages. Chrome restricts extension access to internal pages and the Chrome Web Store. Embedded frames, PDF viewers, canvas editors and some custom web apps may lack selectable passages. For local HTML, turn on **Allow access to file URLs** in the extension’s details. If the page has its own keyboard shortcuts, use the panel buttons or **Pause**.
+SpotCheck works on ordinary top-level HTML pages. Chrome restricts extension access to internal pages and the Chrome Web Store. Embedded frames, PDF viewers, canvas editors and some custom web apps may lack selectable passages. For local HTML, turn on **Allow access to file URLs** in the extension’s details. If the page has its own keyboard shortcuts, use the panel buttons or **Pause**.

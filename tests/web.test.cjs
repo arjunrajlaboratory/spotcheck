@@ -5,7 +5,7 @@ const { join } = require('node:path');
 const { webcrypto } = require('node:crypto');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
-const bundle = readFileSync(join(__dirname, '../packages/web/dist/glance.global.js'), 'utf8');
+const bundle = readFileSync(join(__dirname, '../packages/web/dist/spotcheck.global.js'), 'utf8');
 const sample = `<!doctype html><title>Review draft</title><body>
   <p id="outside">Private sidebar.</p>
   <article id="paper">
@@ -27,7 +27,7 @@ function browser(t) {
   const w = dom.window;
   const d = w.document;
   const find = (selector) => d.querySelector(selector);
-  const panel = () => find('[data-glance-panel]')?.shadowRoot;
+  const panel = () => find('[data-spotcheck-panel]')?.shadowRoot;
   const copied = [];
   const requests = [];
   Object.defineProperty(w, 'crypto', { value: webcrypto });
@@ -56,10 +56,10 @@ function browser(t) {
   // jsdom creates synthetic input. Relax the trusted-gesture guard only in the
   // test's in-memory copy of the standalone bundle, never in the build output.
   const source = bundle.replaceAll('!e.isTrusted', 'false').replaceAll('&& e.isTrusted', '&& true');
-  w.eval(source + '\nwindow.Glance = Glance;');
+  w.eval(source + '\nwindow.SpotCheck = SpotCheck;');
   const handles = new Set();
   function enableReview(options) {
-    const handle = w.Glance.enableReview(options);
+    const handle = w.SpotCheck.enableReview(options);
     handles.add(handle);
     return handle;
   }
@@ -100,7 +100,7 @@ test('web • loading the browser bundle is inert, and repeated setup mounts one
   assert.equal(a.panel(), undefined);
   const review = a.enableReview();
   assert.equal(a.enableReview(), review);
-  assert.equal(a.d.querySelectorAll('[data-glance-panel]').length, 1);
+  assert.equal(a.d.querySelectorAll('[data-spotcheck-panel]').length, 1);
   assert.ok(a.panel().querySelector('#voice'));
   await a.hover('#outside');
   a.key('k');
@@ -148,7 +148,7 @@ test('web • a typed note stays anchored, renders as text and exports detached 
   assert.equal(snapshot.notes[0].text, note);
   assert.equal(changes.at(-1).notes[0].text, note);
   changes.at(-1).notes[0].text = 'changed by a subscriber';
-  snapshot.notes[0].target.quote = 'changed outside Glance';
+  snapshot.notes[0].target.quote = 'changed outside SpotCheck';
   assert.equal(review.getReview().notes[0].text, note);
   assert.equal(review.getReview().notes[0].target.quote, 'The result is promising.');
   const markdown = review.toMarkdown();
@@ -180,4 +180,22 @@ test('web • destroy releases shortcuts and allows a fresh review in the same d
   await a.settle();
   assert.equal(second.getReview().notes.length, 1);
   assert.equal(second.getReview().notes[0].target.quote, 'A second observation.');
+});
+
+test('web • new and older report attributes preserve exclusions and named blocks', async (t) => {
+  const a = browser(t);
+  a.find('#one').setAttribute('data-glance-ignore', '');
+  a.find('#outside').setAttribute('data-spotcheck-ignore', '');
+  a.find('#two').setAttribute('data-glance-block', 'Observation');
+  const review = a.enableReview();
+  assert.equal(a.panel().querySelector('#note').placeholder, 'More of a comment than a question…');
+  for (const selector of ['#one', '#outside', '#two']) {
+    await a.hover(selector);
+    a.key('k');
+    await a.settle();
+  }
+  const notes = review.getReview().notes;
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].target.label, 'Observation 1');
+  assert.equal(notes[0].target.quote, 'A second observation.');
 });

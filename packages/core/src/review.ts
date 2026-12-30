@@ -1,4 +1,4 @@
-import type { GlanceDocument, GlanceTarget } from './model.js';
+import type { SpotCheckDocument, SpotCheckTarget } from './model.js';
 
 // Page excerpts are quoted as data. The host decides where to send the review.
 const oneLine = (value: string) =>
@@ -33,14 +33,14 @@ export async function key(tabId: number, raw: string) {
   );
 }
 
-export function label(target: GlanceTarget) {
+export function label(target: SpotCheckTarget) {
   return (
     target.label +
     (target.sentence ? ' · Sentence ' + target.sentence : target.span ? ' · Selection' : '')
   );
 }
 
-export function format(review: GlanceDocument, source = '') {
+export function format(review: SpotCheckDocument, source = '') {
   const lines = [
     '# Review of ' + oneLine(review.title),
     link(review.url),
@@ -72,7 +72,7 @@ export function format(review: GlanceDocument, source = '') {
   return lines.join('\n');
 }
 
-export function hints(target: GlanceTarget, vocab: string) {
+export function hints(target: SpotCheckTarget, vocab: string) {
   const terms = vocab
     .split(/[,\n;]+/u)
     .map(oneLine)

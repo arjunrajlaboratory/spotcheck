@@ -5,34 +5,34 @@ import {
   removeNote,
   upsertNote,
   link,
-  type GlanceDocument,
-  type GlanceNote,
-  type GlanceTarget,
-} from '@arjunrajlaboratory/glance-core';
-import { SpeechController } from '@arjunrajlaboratory/glance-voice';
+  type SpotCheckDocument,
+  type SpotCheckNote,
+  type SpotCheckTarget,
+} from '@arjunrajlaboratory/spotcheck-core';
+import { SpeechController } from '@arjunrajlaboratory/spotcheck-voice';
 import { attachPage, type PageAdapter, type PageMessage } from './page.js';
 import { mountPanel } from './panel.js';
 
 export type {
-  GlanceDocument,
-  GlanceNote,
-  GlanceTarget,
-  GlanceSpan,
-} from '@arjunrajlaboratory/glance-core';
+  SpotCheckDocument,
+  SpotCheckNote,
+  SpotCheckTarget,
+  SpotCheckSpan,
+} from '@arjunrajlaboratory/spotcheck-core';
 export interface ReviewOptions {
   /** Limit picking, context and selection to this container. Defaults to document.body. */
   root?: Element;
   title?: string;
   /** Receive a detached snapshot after each saved change. Nothing is transmitted automatically. */
-  onChange?: (review: GlanceDocument) => void;
-  initialNotes?: readonly GlanceNote[];
+  onChange?: (review: SpotCheckDocument) => void;
+  initialNotes?: readonly SpotCheckNote[];
   /** Initial voice preferences. Microphone activation always requires a separate user action. */
   clickToTalk?: boolean;
   reviewTranscripts?: boolean;
   terms?: readonly string[];
 }
 export interface ReviewHandle {
-  getReview(): GlanceDocument;
+  getReview(): SpotCheckDocument;
   toMarkdown(): string;
   isPaused(): boolean;
   pause(): void;
@@ -56,14 +56,14 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     throw Error('Choose an element in the current page body.');
   if (current) {
     if (current.root === root) return current.handle;
-    throw Error('Destroy the active Glance review before selecting another root.');
+    throw Error('Destroy the active SpotCheck review before selecting another root.');
   }
   const ui = mountPanel();
   const speech = new SpeechController();
   const life = new AbortController();
   let page: PageAdapter | undefined,
-    target: GlanceTarget | null = null,
-    draft: GlanceTarget | null = null;
+    target: SpotCheckTarget | null = null,
+    draft: SpotCheckTarget | null = null;
   let editing: string | undefined,
     mode: Mode = 'idle',
     paused = false,
@@ -71,8 +71,8 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     setup = 0;
   let clickTalk = !!options.clickToTalk,
     check = !!options.reviewTranscripts;
-  const documents = new Map<string, GlanceDocument>();
-  let doc: GlanceDocument = { title: options.title ?? document.title, notes: [] };
+  const documents = new Map<string, SpotCheckDocument>();
+  let doc: SpotCheckDocument = { title: options.title ?? document.title, notes: [] };
   let route = '';
   let notice = 0;
   const snapshot = () => structuredClone(doc);
@@ -483,7 +483,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     const a = document.createElement('a');
     const href = URL.createObjectURL(new Blob([format(doc)], { type: 'text/markdown;charset=utf-8' }));
     a.href = href;
-    a.download = 'Glance-review.md';
+    a.download = 'SpotCheck-review.md';
     ui.shadow.append(a);
     a.click();
     a.remove();

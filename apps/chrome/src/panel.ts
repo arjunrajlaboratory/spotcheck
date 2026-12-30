@@ -1,13 +1,13 @@
-import * as R from '@arjunrajlaboratory/glance-core';
-import type { GlanceTarget, GlanceNote, GlanceDocument } from '@arjunrajlaboratory/glance-core';
+import * as R from '@arjunrajlaboratory/spotcheck-core';
+import type { SpotCheckTarget, SpotCheckNote, SpotCheckDocument } from '@arjunrajlaboratory/spotcheck-core';
 import {
   SpeechController,
-  type GlanceVoiceMode,
-  type GlanceVoiceStatus,
-} from '@arjunrajlaboratory/glance-voice';
-import type { CommandKey, PageMessage, PanelMessage } from '@arjunrajlaboratory/glance/page';
-interface GlancePrefs {
-  engine: GlanceVoiceMode | '';
+  type SpotCheckVoiceMode,
+  type SpotCheckVoiceStatus,
+} from '@arjunrajlaboratory/spotcheck-voice';
+import type { CommandKey, PageMessage, PanelMessage } from '@arjunrajlaboratory/spotcheck/page';
+interface SpotCheckPrefs {
+  engine: SpotCheckVoiceMode | '';
   vocab: string;
   check: boolean;
   clickTalk?: boolean;
@@ -66,7 +66,7 @@ interface GlancePrefs {
     >;
   function $<K extends keyof PanelElements>(id: K): PanelElements[K] {
     const element = document.getElementById(id);
-    if (!element) throw Error('Missing Glance panel element ' + id);
+    if (!element) throw Error('Missing SpotCheck panel element ' + id);
     return element as PanelElements[K];
   }
 
@@ -75,12 +75,13 @@ interface GlancePrefs {
     serial: string;
   }
   interface SavedReview {
-    notes: GlanceNote[];
-    pending: { target: GlanceTarget; text: string; editing: string | null } | null;
+    notes: SpotCheckNote[];
+    pending: { target: SpotCheckTarget; text: string; editing: string | null } | null;
   }
   interface StartupState {
     [key: `open:${number}`]: ActiveRequest | undefined;
-    glanceVoice?: GlancePrefs;
+    spotCheckVoice?: SpotCheckPrefs;
+    glanceVoice?: SpotCheckPrefs; // Read settings from a pre-1.3 session if present.
   }
   type VoiceOwner = 'panel' | 'page' | 'click' | '';
   const speech = new SpeechController();
@@ -100,10 +101,10 @@ interface GlancePrefs {
     routeId = 0,
     attached = false,
     paused = false;
-  let review: GlanceDocument = { title: '', notes: [] },
+  let review: SpotCheckDocument = { title: '', notes: [] },
     storeKey = '';
-  let target: GlanceTarget | null = null,
-    draft: GlanceTarget | null = null;
+  let target: SpotCheckTarget | null = null,
+    draft: SpotCheckTarget | null = null;
   let editing: string | null = null,
     moving: string | null = null,
     focusId: string | null = null;
@@ -111,7 +112,7 @@ interface GlancePrefs {
     hold: VoiceOwner = '',
     before = '',
     voiceRequest = '';
-  let options: GlancePrefs = { engine: '', vocab: '', check: false };
+  let options: SpotCheckPrefs = { engine: '', vocab: '', check: false };
   let list = false,
     tops: Record<string, number> = {},
     height = 0,
@@ -120,7 +121,7 @@ interface GlancePrefs {
     noticeTimer = 0,
     guard = 0,
     opening = false;
-  let downloadState: GlanceVoiceStatus | 'checking' = 'checking';
+  let downloadState: SpotCheckVoiceStatus | 'checking' = 'checking';
   const rows = new Map<string, HTMLElement>();
   const hasDialog = () => !!document.querySelector('dialog[open]');
   const busy = () => !!(draft || editing || mode !== 'idle');
@@ -140,7 +141,7 @@ interface GlancePrefs {
     try {
       port.postMessage(message);
     } catch {
-      detach('The page changed. Click Glance again to reconnect.');
+      detach('The page changed. Click SpotCheck again to reconnect.');
     }
   }
   function state() {
@@ -185,7 +186,7 @@ interface GlancePrefs {
   function commit(text: string, to = anchor()) {
     if (!text.trim() || !to || !attached || moving || mode !== 'idle') return;
     const old = review.notes.find((n) => n.id === editing);
-    const n: GlanceNote = old || { id: crypto.randomUUID(), target: to, text: '' };
+    const n: SpotCheckNote = old || { id: crypto.randomUUID(), target: to, text: '' };
     n.text = text.trim();
     R.upsertNote(review, n);
     reveal = n.id;
@@ -206,7 +207,7 @@ interface GlancePrefs {
     if (!input.value.trim() || !anchor()) return;
     commit(input.value);
   }
-  function edit(n: GlanceNote) {
+  function edit(n: SpotCheckNote) {
     if (busy() || moving) return toast('Save or cancel the current comment first.');
     editing = n.id;
     draft = n.target;
@@ -217,13 +218,13 @@ interface GlancePrefs {
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
   }
-  function move(n: GlanceNote | undefined) {
+  function move(n: SpotCheckNote | undefined) {
     if (!n || busy() || moving) return toast('Save or cancel the current comment first.');
     moving = n.id;
     focusId = n.id;
     render();
   }
-  function relocate(to: GlanceTarget) {
+  function relocate(to: SpotCheckTarget) {
     const n = review.notes.find((n) => n.id === moving);
     if (!n || !to) return;
     n.target = target = to;
@@ -235,7 +236,7 @@ interface GlancePrefs {
     render();
     toast('Comment moved.');
   }
-  function remove(n: GlanceNote) {
+  function remove(n: SpotCheckNote) {
     if (busy() || moving) return toast('Save or cancel the current comment first.');
     R.removeNote(review, n.id);
     focusId = null;
@@ -244,7 +245,7 @@ interface GlancePrefs {
     syncNotes();
     render();
   }
-  function visit(n: GlanceNote) {
+  function visit(n: SpotCheckNote) {
     if (!attached) return toast('Return to the original tab to visit this passage.');
     if (busy() || moving) return toast('Save or cancel the current comment first.');
     focusId = reveal = n.id;
@@ -354,7 +355,7 @@ interface GlancePrefs {
         ? 'No comments here'
         : 'Point to a passage';
     $('explain').textContent = !attached
-      ? 'Click Glance in the toolbar on a normal webpage to turn on review.'
+      ? 'Click SpotCheck in the toolbar on a normal webpage to turn on review.'
       : rows.size
         ? 'Scroll to a marked passage or choose Show all.'
         : 'Point at a sentence or figure. The outline shows the paragraph. Drag to select your own words.';
@@ -400,6 +401,7 @@ interface GlancePrefs {
     $('save').disabled = !input.value.trim();
     $('mic').disabled = finishing || !t || !!moving;
     $('micText').textContent = finishing ? 'Finishing…' : speaking ? 'Stop' : 'Dictate';
+    $('mic').setAttribute('aria-label', $('micText').textContent);
     $('mic').classList.toggle('red', speaking && !finishing);
     $('quick').hidden = writing || !!moving;
     for (const b of quickButtons) b.disabled = !t;
@@ -534,7 +536,7 @@ interface GlancePrefs {
     else persist();
     render();
   }
-  async function enable(modeChoice: GlanceVoiceMode) {
+  async function enable(modeChoice: SpotCheckVoiceMode) {
     if (!attached) return;
     const token = (voiceRequest = crypto.randomUUID());
     opening = true;
@@ -570,7 +572,7 @@ interface GlancePrefs {
     const url = chrome.runtime.getURL('mic.html') + '#' + nonce;
     try {
       await chrome.windows.create({ type: 'popup', url, width: 485, height: 490, focused: true });
-      voiceError('Allow Glance to use the microphone in the setup window.');
+      voiceError('Allow SpotCheck to use the microphone in the setup window.');
     } catch {
       voiceError('Chrome could not open microphone setup. Please try again.');
     }
@@ -608,7 +610,7 @@ interface GlancePrefs {
         check: $('check').checked,
         clickTalk: $('clickTalk').checked,
       };
-      await session.set({ glanceVoice: options });
+      await session.set({ spotCheckVoice: options });
       const state = await navigator.permissions
         ?.query({ name: 'microphone' })
         .then((r) => r.state)
@@ -791,7 +793,7 @@ interface GlancePrefs {
   $('download').onclick = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([R.format(review)], { type: 'text/markdown;charset=utf-8' }));
-    a.download = 'Glance-review.md';
+    a.download = 'SpotCheck-review.md';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 20000);
     $('tools').close();
@@ -877,7 +879,7 @@ interface GlancePrefs {
   function receive(msg: PageMessage) {
     switch (msg.type) {
       case 'hello':
-        loadReview(msg).catch(() => detach('Could not load the session. Click Glance to retry.'));
+        loadReview(msg).catch(() => detach('Could not load the session. Click SpotCheck to retry.'));
         break;
       case 'target':
         target = msg.target;
@@ -943,7 +945,7 @@ interface GlancePrefs {
       if (gen !== attachId) return;
       const documentId = result[0]?.documentId;
       const p = (port = chrome.tabs.connect(id, {
-        name: 'glance-review',
+        name: 'spotcheck-review',
         ...(documentId ? { documentId } : { frameId: 0 }),
       }));
       p.onMessage.addListener((msg) => {
@@ -951,12 +953,12 @@ interface GlancePrefs {
       });
       p.onDisconnect.addListener(() => {
         void chrome.runtime.lastError;
-        if (port === p) detach('Page changed. Click Glance to start reviewing again.');
+        if (port === p) detach('Page changed. Click SpotCheck to start reviewing again.');
       });
     } catch {
       if (gen === attachId)
         detach(
-          'Glance can’t read this tab. Try a regular webpage and click the toolbar icon. For local HTML, enable file access in extension details.'
+          'SpotCheck can’t read this tab. Try a regular webpage and click the toolbar icon. For local HTML, enable file access in extension details.'
         );
     }
   }
@@ -970,7 +972,7 @@ interface GlancePrefs {
       paused = false;
       detach(
         review.notes.length
-          ? 'Your previous review is paused. Click Glance to review the current tab.'
+          ? 'Your previous review is paused. Click SpotCheck to review the current tab.'
           : ''
       );
       return;
@@ -1023,11 +1025,11 @@ interface GlancePrefs {
   async function boot() {
     win = (await chrome.windows.getCurrent()).id;
     if (win === undefined) throw Error('No active Chrome window');
-    const data = await session.get<StartupState>([`open:${win}`, 'glanceVoice']);
-    if (data.glanceVoice) options = data.glanceVoice;
+    const data = await session.get<StartupState>([`open:${win}`, 'spotCheckVoice', 'glanceVoice']);
+    options = data.spotCheckVoice ?? data.glanceVoice ?? options;
     request = request ?? data[`open:${win}`] ?? null;
     render();
     await refresh();
   }
-  boot().catch(() => info('Open Glance from the toolbar on the page you want to review.'));
+  boot().catch(() => info('Open SpotCheck from the toolbar on the page you want to review.'));
 })();

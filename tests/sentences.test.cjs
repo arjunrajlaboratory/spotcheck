@@ -17,7 +17,7 @@ function fixture(t, html, { legacy = false, fallback = false } = {}) {
   if (fallback) w.Intl.Segmenter = undefined;
   w.eval(src);
   w.eval(src); // extension activation can inject the same script again
-  const sentences = w.GlanceSentences('script,button,[hidden],[aria-hidden=true]');
+  const sentences = w.SpotCheckSentences('script,button,[hidden],[aria-hidden=true]');
   let point;
   if (legacy) {
     doc.caretRangeFromPoint = () => ({ startContainer: point.offsetNode, startOffset: point.offset });

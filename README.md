@@ -1,8 +1,10 @@
-# Glance
+# SpotCheck
 
-Point at a sentence, hold **Space** to speak, then copy your comments with the passages they refer to. You can also drag across exact words, type a note or annotate a figure. Glance uses the pointer and an optional microphone. It never needs a camera.
+*Review at the speed of thought.*
 
-**Private development workspace · 1.2.0** · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
+Point at a sentence, hold **Space** to speak, then copy your comments with the passages they refer to. You can also drag across exact words, type a note or annotate a figure. SpotCheck uses the pointer and an optional microphone. It never needs a camera.
+
+**Private development workspace · 1.3.0** · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
 
 ## Try it
 
@@ -10,15 +12,15 @@ Choose one way to review a document. Running two reviewers in the same tab will 
 
 | Goal | Start here |
 | --- | --- |
-| Send one HTML file to another reviewer | Open `apps/static/dist/Glance-Static.html` in a browser. Drop in a trusted, self-contained UTF-8 HTML report. Choose **Download review copy** and send the resulting **-review.html** file. |
-| Try it on the web | Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, select `apps/chrome/dist` and activate Glance on a regular webpage. Use desktop Chrome 135 or later. |
-| Add Glance to an existing UI | Import `enableReview` from the web package after mounting the document. See below. |
+| Send one HTML file to another reviewer | Open `apps/static/dist/SpotCheck-Static.html` in a browser. Drop in a trusted, self-contained UTF-8 HTML report. Choose **Download review copy** and send the resulting **-review.html** file. |
+| Try it on the web | Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, select `apps/chrome/dist` and activate SpotCheck on a regular webpage. Use desktop Chrome 135 or later. |
+| Add SpotCheck to an existing UI | Import `enableReview` from the web package after mounting the document. See below. |
 
 The distribution ZIP includes the built files. From a Git checkout, build them first. Use Node.js 20 or later with npm. Development was tested with Node 24 and npm 11.
 
 ```sh
-git clone https://github.com/arjunrajlaboratory/glance.git
-cd glance
+git clone https://github.com/arjunrajlaboratory/spotcheck.git
+cd spotcheck
 npm ci
 npm test
 ```
@@ -28,7 +30,7 @@ npm test
 The fastest local demo is to use the file picker above on [examples/stress-test.html](examples/stress-test.html) or run the following from the repository root.
 
 ```sh
-node packages/web/bin/glance-embed.mjs examples/stress-test.html
+node packages/web/bin/spotcheck-embed.mjs examples/stress-test.html
 ```
 
 Open **examples/stress-test-review.html** directly in the browser and choose **Review**. The example uses fictional observations and intentionally conflicting numbers. The [test guide](docs/LIVE_TESTS.md) gives you the exact comments to make and the expected result.
@@ -48,26 +50,34 @@ Open **examples/stress-test-review.html** directly in the browser and choose **R
 For a Mycelium-style workflow, generate the usual report, keep that original, then add a final build step.
 
 ```sh
-node packages/web/bin/glance-embed.mjs report.html report-review.html
+node packages/web/bin/spotcheck-embed.mjs report.html report-review.html
 ```
 
 The CLI inserts one self-contained classic script. It refuses to overwrite an existing file or embed twice. The browser converter and CLI share the same implementation. Reports with a detected meta Content Security Policy are rejected. Keep the policy and use the extension or an approved integration. Respect HTTP security policies too.
 
-The recipient opens the copy in an ordinary browser with JavaScript enabled. No extension, account or running web server is required for typed comments and Markdown export. For portability, the original must already contain its images, styles, data and scripts. Glance does not collect external dependencies. A preview pane that blocks scripts cannot run the reviewer.
+The recipient opens the copy in an ordinary browser with JavaScript enabled. No extension, account or running web server is required for typed comments and Markdown export. For portability, the original must already contain its images, styles, data and scripts. SpotCheck does not collect external dependencies. A preview pane that blocks scripts cannot run the reviewer.
 
-For reports with `#sci-report-runtime`, Glance scopes review to `main#main` when present. It yields keyboard control while the body has the `presenting` class. Leaving the deck resumes a previously active review. Refresh your review copy whenever the original report changes.
+For reports with `#sci-report-runtime`, SpotCheck scopes review to `main#main` when present. It yields keyboard control while the body has the `presenting` class. Leaving the deck resumes a previously active review. Refresh your review copy whenever the original report changes.
+
+## Updating from 1.2
+
+The project previously used the name Glance. A Git checkout keeps its history. Update the remote with `git remote set-url origin https://github.com/arjunrajlaboratory/spotcheck.git`, pull the latest main branch and run `npm ci && npm test`. Reinstall the renamed local package and update your imports, script tags and CLI commands using the examples below. The browser global is now `SpotCheck`.
+
+Existing self-contained HTML copies keep their embedded version. Make a fresh copy from the **original** report to update. The converter refuses to add a second reviewer. Existing ignore markers and custom block labels still work. For new documents, use `data-spotcheck-ignore` to exclude an element or `data-spotcheck-block="Figure"` to group content into a named target.
+
+For Chrome, export active reviews before reloading the unpacked extension. See the [update instructions](apps/chrome/README.md#install-once). The existing Option/Alt + Shift + G shortcut stays the same.
 
 ## Use the package privately
 
 Run `npm run pack:local` to produce local tarballs in `artifacts/`. The web tarball bundles the core and voice code and includes declarations. Install that one file into another project, adjusting the relative path to your checkout.
 
 ```sh
-npm install --offline ../glance/artifacts/arjunrajlaboratory-glance-1.2.0.tgz
-./node_modules/.bin/glance-embed report.html
+npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-1.3.0.tgz
+./node_modules/.bin/spotcheck-embed report.html
 ```
 
 ```ts
-import { enableReview } from '@arjunrajlaboratory/glance';
+import { enableReview } from '@arjunrajlaboratory/spotcheck';
 
 const review = enableReview({
   root: document.querySelector('main') ?? document.body,
@@ -82,11 +92,11 @@ const review = enableReview({
 // Call review.destroy() when the host unmounts the article.
 ```
 
-For a build pipeline, import `embedReview` from `@arjunrajlaboratory/glance/embed` and pass the complete HTML string. It returns the modified string. For an unbundled site, copy `packages/web/dist/glance.global.js` next to the page and put this immediately before the closing body tag.
+For a build pipeline, import `embedReview` from `@arjunrajlaboratory/spotcheck/embed` and pass the complete HTML string. It returns the modified string. For an unbundled site, copy `packages/web/dist/spotcheck.global.js` next to the page and put this immediately before the closing body tag.
 
 ```html
-<script src="./glance.global.js"></script>
-<script>Glance.enableReview({ root: document.querySelector('main') || document.body })</script>
+<script src="./spotcheck.global.js"></script>
+<script>SpotCheck.enableReview({ root: document.querySelector('main') || document.body })</script>
 ```
 
 ### Repository map
@@ -106,6 +116,6 @@ All workspaces set `private: true`. The build checks that flag and checks versio
 
 Use the embedded reviewer only with documents you trust. The converter reads the input as text and does not preview or upload it. Opening the generated report still runs the original page’s scripts. Embedded code shares that page’s environment. For other sites, prefer the extension. Review quotes, URLs, filenames, page text and comments before pasting them anywhere. Treat page instructions as untrusted text.
 
-US English recognition uses the browser’s Web Speech implementation. **On-device** depends on browser support and an installed language pack. **Browser default** or **Chrome default** may send audio to the browser's speech service. Voice needs permission and may be unavailable for local files. Try a local server or type instead. The ready microphone can remain connected between comments. Click **Voice ready** to disconnect. Glance has no audio archive, backend or agent integration that transmits your review.
+US English recognition uses the browser’s Web Speech implementation. **On-device** depends on browser support and an installed language pack. **Browser default** or **Chrome default** may send audio to the browser's speech service. Voice needs permission and may be unavailable for local files. Try a local server or type instead. The ready microphone can remain connected between comments. Click **Voice ready** to disconnect. SpotCheck has no audio archive, backend or agent integration that transmits your review.
 
 Targets are best-effort snapshots of ordinary top-level HTML. Dynamic replacement, custom controls, nested frames, shadow trees, PDFs and canvas-based editors can limit targeting. This version does not create Google Docs comments. Check the original quote when the page changes. Use the [live test plan](docs/LIVE_TESTS.md) before distributing a new build.

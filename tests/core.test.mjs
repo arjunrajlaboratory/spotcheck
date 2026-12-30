@@ -12,7 +12,7 @@ import {
   removeNote,
   sentenceAt,
   upsertNote,
-} from '@arjunrajlaboratory/glance-core';
+} from '@arjunrajlaboratory/spotcheck-core';
 
 const target = {
   path: '#claim',

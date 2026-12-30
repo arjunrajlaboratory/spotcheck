@@ -1,18 +1,18 @@
 {
-  "name": "@arjunrajlaboratory/glance-chrome",
-  "version": "1.2.0",
-  "description": "Glance for Chrome",
+  "name": "@arjunrajlaboratory/spotcheck-chrome",
+  "version": "1.3.0",
+  "description": "SpotCheck — Point and Speak",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
   "devDependencies": {
-    "@arjunrajlaboratory/glance-core": "file:../../packages/core",
-    "@arjunrajlaboratory/glance-voice": "file:../../packages/voice",
-    "@arjunrajlaboratory/glance": "file:../../packages/web"
+    "@arjunrajlaboratory/spotcheck-core": "file:../../packages/core",
+    "@arjunrajlaboratory/spotcheck-voice": "file:../../packages/voice",
+    "@arjunrajlaboratory/spotcheck": "file:../../packages/web"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/arjunrajlaboratory/glance.git",
+    "url": "git+https://github.com/arjunrajlaboratory/spotcheck.git",
     "directory": "apps/chrome"
   }
 }

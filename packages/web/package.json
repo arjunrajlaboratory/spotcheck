@@ -1,7 +1,7 @@
 {
-  "name": "@arjunrajlaboratory/glance",
-  "version": "1.2.0",
-  "description": "A drop-in reviewer for HTML documents, with sentence highlights and voice notes.",
+  "name": "@arjunrajlaboratory/spotcheck",
+  "version": "1.3.0",
+  "description": "Review at the speed of thought. Add sentence highlights and voice comments to HTML documents.",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
@@ -19,7 +19,7 @@
       "types": "./dist/page.d.ts",
       "default": "./dist/page.js"
     },
-    "./global": "./dist/glance.global.js",
+    "./global": "./dist/spotcheck.global.js",
     "./embed": {
       "types": "./dist/embed.d.ts",
       "default": "./dist/embed.js"
@@ -28,15 +28,15 @@
   "types": "./dist/index.d.ts",
   "main": "./dist/index.js",
   "devDependencies": {
-    "@arjunrajlaboratory/glance-core": "file:../core",
-    "@arjunrajlaboratory/glance-voice": "file:../voice"
+    "@arjunrajlaboratory/spotcheck-core": "file:../core",
+    "@arjunrajlaboratory/spotcheck-voice": "file:../voice"
   },
   "bin": {
-    "glance-embed": "./bin/glance-embed.mjs"
+    "spotcheck-embed": "./bin/spotcheck-embed.mjs"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/arjunrajlaboratory/glance.git",
+    "url": "git+https://github.com/arjunrajlaboratory/spotcheck.git",
     "directory": "packages/web"
   }
 }

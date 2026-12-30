@@ -1,20 +1,22 @@
 // Chrome owns connection and cleanup. The same DOM implementation also runs
-// without extension permissions when an author embeds Glance in a page.
-import { attachPage, type PageAdapter, type PanelMessage } from '@arjunrajlaboratory/glance/page';
+// without extension permissions when an author embeds SpotCheck in a page.
+import { attachPage, type PageAdapter, type PanelMessage } from '@arjunrajlaboratory/spotcheck/page';
 
 declare global {
   interface Window {
+    __spotCheckPageAdapter?: () => void;
     __glancePageAdapter?: () => void;
   }
 }
 
 if (window === window.top && document.documentElement) {
   window.__glancePageAdapter?.();
+  window.__spotCheckPageAdapter?.();
   let active: chrome.runtime.Port | undefined;
   let page: PageAdapter | undefined;
   let closed = false;
   const expiry = setTimeout(dispose, 10000);
-  window.__glancePageAdapter = dispose;
+  window.__spotCheckPageAdapter = dispose;
   chrome.runtime.onConnect.addListener(connect);
 
   function receive(message: PanelMessage) {
@@ -22,7 +24,7 @@ if (window === window.top && document.documentElement) {
   }
   function connect(port: chrome.runtime.Port) {
     if (
-      port.name !== 'glance-review' ||
+      port.name !== 'spotcheck-review' ||
       active ||
       (port.sender?.id && port.sender.id !== chrome.runtime.id)
     )
@@ -59,6 +61,6 @@ if (window === window.top && document.documentElement) {
       } catch {}
     }
     page?.destroy();
-    if (window.__glancePageAdapter === dispose) delete window.__glancePageAdapter;
+    if (window.__spotCheckPageAdapter === dispose) delete window.__spotCheckPageAdapter;
   }
 }

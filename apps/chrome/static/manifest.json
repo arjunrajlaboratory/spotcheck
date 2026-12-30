@@ -1,20 +1,20 @@
 {
   "manifest_version": 3,
-  "name": "Glance — Point & comment",
-  "version": "1.2.0",
+  "name": "SpotCheck — Point and Speak",
+  "version": "1.3.0",
   "minimum_chrome_version": "135",
-  "description": "Hover to highlight a sentence, speak with Space or a click, and copy your review with paragraph context.",
+  "description": "Review at the speed of thought. Point at a passage, hold Space to speak, and copy your comments with the original quotes.",
   "icons": {
-    "16": "icons/glance-16.png",
-    "32": "icons/glance-32.png",
-    "48": "icons/glance-48.png",
-    "128": "icons/glance-128.png"
+    "16": "icons/spotcheck-16.png",
+    "32": "icons/spotcheck-32.png",
+    "48": "icons/spotcheck-48.png",
+    "128": "icons/spotcheck-128.png"
   },
   "action": {
-    "default_title": "Review this page with Glance",
+    "default_title": "SpotCheck — Point and Speak",
     "default_icon": {
-      "16": "icons/glance-16.png",
-      "32": "icons/glance-32.png"
+      "16": "icons/spotcheck-16.png",
+      "32": "icons/spotcheck-32.png"
     }
   },
   "background": {
@@ -36,5 +36,6 @@
         "mac": "Alt+Shift+G"
       }
     }
-  }
+  },
+  "short_name": "SpotCheck"
 }

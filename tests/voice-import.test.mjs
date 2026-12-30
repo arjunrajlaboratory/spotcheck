@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SpeechController } from '@arjunrajlaboratory/glance-voice';
+import { SpeechController } from '@arjunrajlaboratory/spotcheck-voice';
 
 test('voice imports and reports unavailable in a server-side render', async () => {
   const speech = new SpeechController();

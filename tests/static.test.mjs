@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { embedReview } from '@arjunrajlaboratory/glance/embed';
+import { embedReview } from '@arjunrajlaboratory/spotcheck/embed';
 
 const report = `<!doctype html><meta charset="utf-8"><title>İstanbul review</title>
 <body><button data-present>Present</button><main id="main"><p id="target">One <em>short</em> sentence. Second sentence.</p></main>
@@ -14,14 +14,14 @@ const report = `<!doctype html><meta charset="utf-8"><title>İstanbul review</ti
 <script id="sci-report-runtime">document.querySelector('[data-present]').onclick=()=>document.body.classList.add('presenting');</script>
 </body></html>`;
 function fixture(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'glance-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'spotcheck-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 test('static • original text, markup, payloads and runtime survive byte-for-byte', () => {
   const copy = embedReview(report);
-  assert.equal(copy.replace(/\n<script data-glance-embed="1">[\s\S]*?<\/script>\n/, ''), report);
-  assert.equal((copy.match(/<script data-glance-embed=/g) || []).length, 1);
+  assert.equal(copy.replace(/\n<script data-spotcheck-embed="1">[\s\S]*?<\/script>\n/, ''), report);
+  assert.equal((copy.match(/<script data-spotcheck-embed=/g) || []).length, 1);
   assert.throws(() => embedReview(copy), /already/);
   assert.throws(
     () => embedReview('<meta http-equiv="Content-Security-Policy" content="script-src none">'),
@@ -52,18 +52,18 @@ test('static • opening from disk requires no fetch, review is optional, deck t
   await wait();
   assert.equal(w.location.protocol, 'file:');
   assert.equal(d.querySelectorAll('script[src],link[rel="stylesheet"]').length, 0);
-  assert.equal(d.querySelector('[data-glance-panel]'), null);
-  d.querySelector('[data-glance-launcher]').shadowRoot.querySelector('button').click();
-  const panel = d.querySelector('[data-glance-panel]');
+  assert.equal(d.querySelector('[data-spotcheck-panel]'), null);
+  d.querySelector('[data-spotcheck-launcher]').shadowRoot.querySelector('button').click();
+  const panel = d.querySelector('[data-spotcheck-panel]');
   assert.ok(panel);
   assert.equal(panel.hasAttribute('data-paused'), false);
   d.querySelector('[data-present]').click();
   await wait();
   assert.equal(panel.hasAttribute('data-paused'), true);
-  assert.equal(d.querySelector('[data-glance-overlay]'), null);
+  assert.equal(d.querySelector('[data-spotcheck-overlay]'), null);
   d.body.classList.remove('presenting');
   await wait();
-  assert.ok(d.querySelector('[data-glance-overlay]'));
+  assert.ok(d.querySelector('[data-spotcheck-overlay]'));
   panel.shadowRoot.getElementById('pause').click();
   d.body.classList.add('presenting');
   await wait();
@@ -77,7 +77,7 @@ test('static • the CLI refuses existing paths, invalid UTF-8 and accidental do
     source = join(dir, 'draft.html'),
     copy = join(dir, 'draft-review.html');
   const run = (...args) =>
-    spawnSync(process.execPath, ['packages/web/bin/glance-embed.mjs', ...args], { encoding: 'utf8' });
+    spawnSync(process.execPath, ['packages/web/bin/spotcheck-embed.mjs', ...args], { encoding: 'utf8' });
   writeFileSync(source, report);
   assert.equal(run(source).status, 0);
   assert.equal(readFileSync(copy, 'utf8'), embedReview(report));
@@ -89,12 +89,12 @@ test('static • the CLI refuses existing paths, invalid UTF-8 and accidental do
   assert.equal(run(source, join(dir, 'bad.html')).status, 1);
 });
 test('static • the local converter treats submitted HTML as inert text and emits the CLI result', async (t) => {
-  const html = readFileSync('apps/static/dist/Glance-Static.html', 'utf8');
+  const html = readFileSync('apps/static/dist/SpotCheck-Static.html', 'utf8');
   let output;
   const errors = [];
   const dom = new JSDOM(html, {
     runScripts: 'dangerously',
-    url: 'file:///Glance-Static.html',
+    url: 'file:///SpotCheck-Static.html',
     virtualConsole: new VirtualConsole().on('jsdomError', (e) => errors.push(e)),
     beforeParse(w) {
       w.TextDecoder = TextDecoder;
@@ -119,4 +119,10 @@ test('static • the local converter treats submitted HTML as inert text and emi
   assert.equal(w.reportRan, undefined);
   assert.equal(d.querySelector('#download').download, 'research-review.html');
   assert.equal(await output.text(), embedReview(draft));
+});
+
+test('static • a previously embedded 1.2 report cannot acquire a second reviewer', () => {
+  const existing = '<script data-glance-embed="1">/* old reviewer */</script>';
+  assert.throws(() => embedReview(report.replace('</body></html>', existing + '</body></html>')), /already/);
+  assert.match(embedReview(report), /data-spotcheck-embed="1"/);
 });

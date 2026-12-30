@@ -59,7 +59,7 @@ function setup(t, simulate = true) {
     );
   const messages = [];
   const port = {
-    name: 'glance-review',
+    name: 'spotcheck-review',
     sender: { id: 'demo' },
     onMessage: emitter(),
     onDisconnect: emitter(),

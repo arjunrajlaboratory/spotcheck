@@ -10,8 +10,8 @@ const markup = `
 [hidden]{display:none!important}
 section{background:#fff;border:1px solid #ceded6;border-radius:17px;box-shadow:0 9px 32px #14362d18,0 2px 6px #14362d0a;max-height:calc(100dvh - 36px);overflow:auto}
 header,.row{display:flex;align-items:center;gap:7px}
-header{padding:13px 14px}
-h2{font:600 24px Georgia,serif;letter-spacing:-.9px;margin:0;flex:1}
+header{padding:13px 14px;flex-wrap:wrap}
+h2{font:600 21px Georgia,serif;letter-spacing:-.9px;margin:0;flex:1}
 svg{display:block;width:25px;height:25px}
 button,textarea,input{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--rule);border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.4;font-weight:580;background:white}
@@ -36,6 +36,8 @@ article q{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;o
 #target{font-weight:650;color:var(--sea);font-size:13px}
 blockquote{margin:5px 0 13px;line-height:1.32;font:17px/1.34 Georgia,serif;overflow-wrap:anywhere;max-height:91px;overflow:auto}
 textarea{background:white;border:1px solid #c6d9d0;border-radius:9px;width:100%;min-height:43px;resize:vertical;padding:9px 11px;display:block;font-size:15px}
+#note::placeholder{font-size:14px}
+@media (max-width:350px){header{padding:12px;gap:5px}header svg{display:none}header button{padding:6px}#note:placeholder-shown{min-height:61px}}
 #manual{margin-top:9px;min-height:120px}
 #hint,#message,small{font-size:12.5px;color:var(--muted);line-height:1.52;display:block}
 #hint{margin-top:11px}
@@ -53,10 +55,10 @@ footer button{font-size:14px;padding:9px}
 #config small{margin:3px 0 0 23px}
 input{accent-color:var(--sea)}
 </style>
-<section aria-label="Glance review">
+<section aria-label="SpotCheck review">
 <header>
 <svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#196b59"/><path fill="#f3fbef" d="M2.8 14Q14 -1.3 25.2 14Q14 29.3 2.8 14Z"/><circle cx="14" cy="14" r="5.2" fill="#196b59"/><circle cx="16" cy="12" r="1.8" fill="#f3fbef"/></svg>
-<h2>Glance</h2>
+<h2 title="Review at the speed of thought.">SpotCheck</h2>
 <button id="voice">Enable voice</button><button id="pause" title="Pause shortcuts and disconnect voice">Pause</button>
 </header>
 <div id="contents">
@@ -71,7 +73,7 @@ input{accent-color:var(--sea)}
 <div id="compose">
 <div id="target">Point to a sentence</div>
 <blockquote id="quote">Hover over text or a figure. Drag to select exact words.</blockquote>
-<textarea id="note" rows="1" placeholder="Add a comment…" aria-label="Comment"></textarea>
+<textarea id="note" rows="1" placeholder="More of a comment than a question…" aria-label="Comment"></textarea>
 <div class="row" id="actions">
 <button id="dictate" class="tint">Dictate</button><span class="fill"></span>
 <button id="cancel" hidden>Cancel</button><button id="save" hidden class="primary">Save</button>
@@ -85,14 +87,14 @@ input{accent-color:var(--sea)}
 </section>`;
 export function mountPanel() {
   const host = document.createElement('div');
-  host.setAttribute('data-glance-panel', '');
-  host.setAttribute('data-glance-ignore', '');
+  host.setAttribute('data-spotcheck-panel', '');
+  host.setAttribute('data-spotcheck-ignore', '');
   const shadow = host.attachShadow({ mode: 'open' });
   shadow.innerHTML = markup;
   document.body.appendChild(host);
   function get<T extends HTMLElement = HTMLElement>(id: string) {
     const item = shadow.getElementById(id);
-    if (!item) throw new Error('Missing Glance element ' + id);
+    if (!item) throw new Error('Missing SpotCheck element ' + id);
     return item as T;
   }
   const btn = (id: string) => get<HTMLButtonElement>(id);

@@ -1,4 +1,4 @@
-import type { GlanceSpan, GlanceTarget, GlanceNote } from '@arjunrajlaboratory/glance-core';
+import type { SpotCheckSpan, SpotCheckTarget, SpotCheckNote } from '@arjunrajlaboratory/spotcheck-core';
 import { createSentenceDetector } from './sentences.js';
 import type { CommandKey, PanelMessage, PageMessage } from './messages.js';
 export type { CommandKey, PanelMessage, PageMessage } from './messages.js';
@@ -25,7 +25,7 @@ export function attachPage(
   interface Item {
     el: Element;
     range: Range | null;
-    target: GlanceTarget;
+    target: SpotCheckTarget;
     id?: string;
   }
   interface Pointer {
@@ -54,7 +54,7 @@ export function attachPage(
     moving = false,
     pageKey: string | undefined;
   let marks: Item[] = [],
-    notes: Pick<GlanceNote, 'id' | 'target'>[] = [];
+    notes: Pick<SpotCheckNote, 'id' | 'target'>[] = [];
   let index: Catalog | null = null,
     lastPositions = '',
     lastTarget = '';
@@ -82,17 +82,21 @@ export function attachPage(
   const inside = (node: EventTarget | null): node is Node =>
     node instanceof Node && scopeRoot.contains(node);
   const panelEvent = (event: Event) =>
-    event.composedPath().some((n) => n instanceof Element && n.hasAttribute('data-glance-panel'));
+    event
+      .composedPath()
+      .some((n) => n instanceof Element && n.matches('[data-spotcheck-panel],[data-glance-panel]'));
 
   const clean = (text?: string | null) => (text || '').replace(/\s+/g, ' ').trim();
   const cut = (text: string, n: number) => (text.length > n ? text.slice(0, n - 1).trim() + '…' : text);
   const controls =
     'a[href],button,input,textarea,select,option,summary,form,audio,video,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="searchbox"],[role="button"],[role="combobox"],[role="slider"],[role="menuitem"],[role="link"],[role="switch"],[role="checkbox"],[role="application"]';
   const ignore =
-    'script,style,template,noscript,[hidden],[aria-hidden="true"],[inert],input,textarea,select,button,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-glance-ignore],[data-glance-panel]';
+    'script,style,template,noscript,[hidden],[aria-hidden="true"],[inert],input,textarea,select,button,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-spotcheck-ignore],[data-spotcheck-panel],[data-glance-ignore],[data-glance-panel]';
   const sentences = createSentenceDetector(ignore);
   const prose = 'p,[role="paragraph"],li,blockquote,dd,div,section,article,main,aside';
-  const atomic = '[data-glance-block],figure,table,pre,picture,[role="img"]';
+  // Keep targeting and exclusions intact for reports generated before the rename.
+  const customBlock = '[data-spotcheck-block],[data-glance-block]';
+  const atomic = customBlock + ',figure,table,pre,picture,[role="img"]';
   const semantic =
     atomic +
     ',h1,h2,h3,h4,h5,h6,p,li,blockquote,dt,dd,img,svg,canvas,video,[role="heading"],[role="paragraph"]';
@@ -131,7 +135,7 @@ export function attachPage(
     const el = parent(node);
     if (!el || !inside(el) || el.closest(ignore)) return null;
     const found =
-      el.closest('[data-glance-block]') ||
+      el.closest(customBlock) ||
       el.closest('figure,table,pre') ||
       el.closest(atomic) ||
       el.closest(semantic) ||
@@ -197,7 +201,7 @@ export function attachPage(
       const isHeading = el.matches(heading);
       if (isHeading) headings.push(el);
       const kind =
-        cut(clean(el.getAttribute('data-glance-block')), 60) ||
+        cut(clean(el.getAttribute('data-spotcheck-block') ?? el.getAttribute('data-glance-block')), 60) ||
         (isHeading ? 'Heading' : names[el.localName] || 'Passage');
       const n = (counts.get(kind) || 0) + 1;
       counts.set(kind, n);
@@ -210,12 +214,12 @@ export function attachPage(
       }
     return (index = { list, numbered, headings });
   }
-  function describe(el: Element | null, span?: GlanceSpan, range: Range | null = null): Item | null {
+  function describe(el: Element | null, span?: SpotCheckSpan, range: Range | null = null): Item | null {
     if (!el?.isConnected || !inside(el)) return null;
     const { numbered, headings } = catalog(),
       info = numbered.get(el);
     const h = info ? info.heading : headings.findLast((node) => node.compareDocumentPosition(el) & 4);
-    const target: GlanceTarget = {
+    const target: SpotCheckTarget = {
       label: info?.label || 'Passage',
       section: cut(clean(h?.textContent), 115),
       path: path(el),
@@ -272,7 +276,7 @@ export function attachPage(
     }
     return null;
   }
-  function restore(el: Element, span: GlanceSpan) {
+  function restore(el: Element, span: SpotCheckSpan) {
     const last = span.endPath ? find(span.endPath) : el;
     const a = point(el, span.start, false),
       b = point(last, span.end, true);
@@ -324,12 +328,12 @@ export function attachPage(
     if (!segments.length) return null;
     const a = segments[0],
       z = segments[segments.length - 1],
-      span: GlanceSpan = { start: a.start, end: z.end };
+      span: SpotCheckSpan = { start: a.start, end: z.end };
     if (a.el !== z.el) span.endPath = path(z.el);
     const range = restore(a.el, span);
     return range ? describe(a.el, span, range) : null;
   }
-  function resolve(target: GlanceTarget) {
+  function resolve(target: SpotCheckTarget) {
     if (!target?.path) return null;
     const el = find(target.path);
     if (!el) return null;
@@ -883,7 +887,7 @@ export function attachPage(
   }
   function mount() {
     host = document.createElement('div');
-    host.setAttribute('data-glance-overlay', '');
+    host.setAttribute('data-spotcheck-overlay', '');
     host.setAttribute('aria-hidden', 'true');
     host.style.cssText =
       'all:initial!important;display:block!important;position:fixed!important;inset:0!important;overflow:hidden!important;contain:strict!important;pointer-events:none!important;z-index:2147483646!important';

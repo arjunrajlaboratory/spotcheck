@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Glance</title><link rel="stylesheet" href="panel.css">
+<title>SpotCheck — Point and Speak</title><link rel="stylesheet" href="panel.css">
 <script defer src="panel.js"></script></head>
 <body>
 <header>
-  <div class="row"><h1><img src="icons/glance-48.png" alt="">Glance</h1><span class="fill"></span>
+  <div class="row"><h1 title="Review at the speed of thought."><img src="icons/spotcheck-48.png" alt="">SpotCheck</h1><span class="fill"></span>
     <button id="voice" class="soft" title="Set up push-to-talk">Enable voice</button>
     <button class="icon" id="more" aria-label="Review tools and settings" title="Review tools and settings"><svg viewBox="0 0 24 24"><path d="M4 12h.1m7.9 0h.1m7.9 0h.1" stroke-width="3.7"/></svg></button>
   </div>
@@ -16,7 +16,7 @@
   <div id="scroll" aria-label="Review comments"></div>
   <div id="empty">
     <h3 id="intro">Choose a page</h3>
-    <p id="explain">Click the Glance toolbar icon on a webpage to start a review.</p>
+    <p id="explain">Click the SpotCheck toolbar icon on a webpage to start a review.</p>
     <div id="tips" hidden><p><kbd>Space</kbd> Hold to speak</p><p><kbd>⇧ Space</kbd> Speak about the paragraph</p><p><kbd>N</kbd> Type a comment</p><p><kbd>Esc</kbd> Release a selection</p></div>
   </div>
 </main>
@@ -27,7 +27,7 @@
   </div>
   <blockquote id="quote"></blockquote>
   <div id="writing">
-    <textarea id="note" rows="1" aria-label="Comment" placeholder="Add a comment…"></textarea>
+    <textarea id="note" rows="2" aria-label="Comment" placeholder="More of a comment than a question…"></textarea>
     <div class="row">
       <button id="mic" class="soft" title="Dictate a comment"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg><span id="micText">Dictate</span></button>
       <span class="fill"></span><button class="link" id="cancel" hidden>Cancel</button><button class="primary" id="save" hidden>Save</button>
@@ -59,7 +59,8 @@
   <div class="options"><button id="preferences">Voice settings</button><button id="download">Save review as Markdown</button><button id="clear">Clear this review</button></div>
   <p>Point at a sentence or drag over specific words. Click to release a selection. Click a comment to revisit its passage.</p>
   <p><kbd>Space</kbd> Hold to talk &nbsp; <kbd>N</kbd> Type<br><kbd>Shift</kbd> + <kbd>Space</kbd> Whole paragraph<br><kbd>⌘ / Ctrl</kbd> + <kbd>Enter</kbd> Save<br><kbd>M</kbd> Move latest comment<br><kbd>Esc</kbd> Cancel or release</p>
-  <small>Comments stay in Chrome for this tab and session. Copy or export before closing the tab. Glance never submits feedback to an agent.</small>
+  <small><em>Review at the speed of thought.</em></small>
+  <small>Comments stay in Chrome for this tab and session. Copy or export before closing the tab. SpotCheck never submits feedback to an agent.</small>
 </dialog>
 <dialog id="preview">
   <div class="row"><h3>Copy with source</h3><span class="fill"></span><button class="icon" data-close aria-label="Close">✕</button></div>

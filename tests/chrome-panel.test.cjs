@@ -31,7 +31,7 @@ const sample =
 
 // Real panel, formatter, page adapter, and voice engine in two isolated DOMs.
 // Chrome APIs, page layout, clipboard, and sound capture are test doubles.
-async function setup(t, { request = true, restricted = false, permission = 'granted' } = {}) {
+async function setup(t, { request = true, restricted = false, permission = 'granted', prefs = {} } = {}) {
   const errors = [],
     injections = [],
     records = [],
@@ -61,6 +61,7 @@ async function setup(t, { request = true, restricted = false, permission = 'gran
     tab = 24,
     connected = false;
   const data = request ? { 'open:3': { tabId: 24, serial: 'once' } } : {};
+  Object.assign(data, prefs);
   const session = {
     onChanged: changes,
     async get(names) {
@@ -80,7 +81,7 @@ async function setup(t, { request = true, restricted = false, permission = 'gran
   };
   function connect(id, options) {
     assert.equal(id, 24);
-    assert.equal(options.name, 'glance-review');
+    assert.equal(options.name, 'spotcheck-review');
     assert.equal(options.documentId, 'doc1');
     const ui = { onMessage: bus(), onDisconnect: bus() },
       content = { onMessage: bus(), onDisconnect: bus(), name: options.name, sender: { id: 'demo' } };
@@ -705,4 +706,20 @@ test('panel • losing focus during button dictation stops capture immediately',
   win.dispatchEvent(new win.FocusEvent('blur'));
   assert.equal(a.tracks[0].enabled, false);
   assert.ok(a.sessions[0].stopped);
+});
+
+test('panel • a saved voice preference survives the rename without activating the microphone', async (t) => {
+  const glanceVoice = { engine: 'local', vocab: 'Mycelium', check: true, clickTalk: true };
+  const a = await setup(t, { prefs: { glanceVoice } });
+  assert.equal(a.$('note').placeholder, 'More of a comment than a question…');
+  a.$('voice').click();
+  await wait(() => !a.$('local').disabled, 'missing local recognition');
+  assert.equal(a.$('vocab').value, 'Mycelium');
+  assert.equal(a.$('clickTalk').checked, true);
+  assert.equal(a.$('check').checked, true);
+  assert.equal(a.tracks.length, 0);
+  a.$('vocab').value = 'New term';
+  a.$('connect').click();
+  await wait(() => a.$('voice').textContent === 'Voice ready', 'voice failed');
+  assert.equal(a.data.spotCheckVoice.vocab, 'New term');
 });

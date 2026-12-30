@@ -100,7 +100,7 @@ function setup(opts = {}) {
       timers.delete(fn);
     },
   });
-  const v = new window.GlanceSpeech();
+  const v = new window.SpotCheckSpeech();
   return {
     v,
     sessions,

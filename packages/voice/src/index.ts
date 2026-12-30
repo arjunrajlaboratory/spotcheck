@@ -1,18 +1,18 @@
 /** Web Speech dictation. Only an explicit connect() call opens the microphone. */
-export type GlanceVoiceMode = 'local' | 'browser';
-export type GlanceVoiceStatus = 'available' | 'downloadable' | 'downloading' | 'unavailable';
-export type GlanceVoiceUpdate = (text: string, final: boolean, error: string | null) => void;
+export type SpotCheckVoiceMode = 'local' | 'browser';
+export type SpotCheckVoiceStatus = 'available' | 'downloadable' | 'downloading' | 'unavailable';
+export type SpotCheckVoiceUpdate = (text: string, final: boolean, error: string | null) => void;
 
-export interface GlanceSpeech {
-  readonly mode: GlanceVoiceMode | null;
+export interface SpotCheckSpeech {
+  readonly mode: SpotCheckVoiceMode | null;
   readonly input: MediaStreamTrack | null;
   readonly supported: boolean;
   readonly ready: boolean;
   onDisconnect: (() => void) | null;
-  localStatus(): Promise<GlanceVoiceStatus>;
+  localStatus(): Promise<SpotCheckVoiceStatus>;
   installLocal(): Promise<boolean>;
-  connect(mode: GlanceVoiceMode): Promise<void>;
-  start(update: GlanceVoiceUpdate, hints?: readonly string[]): boolean;
+  connect(mode: SpotCheckVoiceMode): Promise<void>;
+  start(update: SpotCheckVoiceUpdate, hints?: readonly string[]): boolean;
   finish(tailMs?: number): void;
   cancel(): void;
   release(): void;
@@ -61,13 +61,13 @@ interface WebSpeech {
   SpeechRecognitionPhrase?: new (phrase: string, boost: number) => Phrase;
 }
 interface Connection {
-  mode: GlanceVoiceMode;
+  mode: SpotCheckVoiceMode;
   promise?: Promise<void>;
 }
 type Timer = ReturnType<typeof setTimeout>;
 interface Session {
   recognition: Recognition;
-  update: GlanceVoiceUpdate;
+  update: SpotCheckVoiceUpdate;
   text: string;
   interim: boolean;
   stopping: boolean;
@@ -138,8 +138,8 @@ function addHints(recognition: Recognition, hints: readonly string[]): void {
 /** One controller owns one muted input stream and at most one active utterance.
  * Call release() when the review surface closes to stop the input stream.
  */
-export class SpeechController implements GlanceSpeech {
-  mode: GlanceVoiceMode | null = null;
+export class SpeechController implements SpotCheckSpeech {
+  mode: SpotCheckVoiceMode | null = null;
   input: MediaStreamTrack | null = null;
   onDisconnect: (() => void) | null = null;
   private session: Session | null = null;
@@ -158,7 +158,7 @@ export class SpeechController implements GlanceSpeech {
     return this.input?.readyState === 'live';
   }
 
-  async localStatus(): Promise<GlanceVoiceStatus> {
+  async localStatus(): Promise<SpotCheckVoiceStatus> {
     const Recognizer = recognizer();
     if (
       !this.supported ||
@@ -197,7 +197,7 @@ export class SpeechController implements GlanceSpeech {
     return true;
   }
 
-  async connect(mode: GlanceVoiceMode): Promise<void> {
+  async connect(mode: SpotCheckVoiceMode): Promise<void> {
     if (!this.supported) throw Error(unavailable);
     if (mode !== 'browser' && mode !== 'local') throw Error('Choose a voice mode first.');
     if (this.ready && this.mode === mode) return;
@@ -244,7 +244,7 @@ export class SpeechController implements GlanceSpeech {
     };
   }
 
-  start(update: GlanceVoiceUpdate, hints: readonly string[] = []): boolean {
+  start(update: SpotCheckVoiceUpdate, hints: readonly string[] = []): boolean {
     const Recognizer = recognizer();
     // A second keydown must never flush or discard a still-finalizing comment.
     if (this.session) return false;

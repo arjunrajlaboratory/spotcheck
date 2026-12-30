@@ -4,7 +4,7 @@ import { embedReview } from '../dist/embed.js';
 
 const [source, output, ...rest] = process.argv.slice(2);
 if (!source || rest.length || !/\.html?$/i.test(source) || (output && !/\.html?$/i.test(output))) {
-  console.error('Usage: glance-embed report.html [review-copy.html]');
+  console.error('Usage: spotcheck-embed report.html [review-copy.html]');
   process.exitCode = 2;
 } else {
   const copy = output || source.replace(/\.html?$/i, '-review.html');

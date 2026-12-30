@@ -1,4 +1,4 @@
-# Live dictation checks for Glance
+# Live dictation checks for SpotCheck
 
 This is a manual test plan. Use real mouse and keyboard input, a real microphone and the synthetic article. The automated tests use simulated recognition, tracks and timers. They can catch lifecycle bugs but cannot measure speech accuracy, device latency or Chrome’s actual permission prompts.
 
@@ -13,13 +13,13 @@ From the repository root, install and build once. The optional third command cre
 ```sh
 npm ci
 npm run build
-node packages/web/bin/glance-embed.mjs examples/stress-test.html examples/voice-review.html
+node packages/web/bin/spotcheck-embed.mjs examples/stress-test.html examples/voice-review.html
 python3 -m http.server 8765 --bind 127.0.0.1 --directory examples
 ```
 
 | Run | Open | Start and configure |
 | --- | --- | --- |
-| Extension | [Bare fixture](http://127.0.0.1:8765/stress-test.html) | At `chrome://extensions`, use **Developer mode → Load unpacked** and choose `apps/chrome/dist`. Click the Glance toolbar icon on the bare fixture. Reconfigure under **⋯ → Voice settings**. |
+| Extension | [Bare fixture](http://127.0.0.1:8765/stress-test.html) | At `chrome://extensions`, use **Developer mode → Load unpacked** and choose `apps/chrome/dist`. Click the SpotCheck toolbar icon on the bare fixture. Reconfigure under **⋯ → Voice settings**. |
 | Embedded web reviewer | [Review copy](http://127.0.0.1:8765/voice-review.html) | Close the extension panel first. Choose **Review** on the page. To change options, click **Voice ready** to disconnect, then **Enable voice**. |
 
 Use one reviewer at a time. Pick a paragraph with two sentences. Call its second sentence **A** and a different paragraph **B**. Write down both opening phrases. Click outside input fields before testing Space. Begin with **Click a passage to talk** and **Review transcripts before saving** unchecked.
@@ -31,7 +31,7 @@ Choose **On-device dictation** when available. Allow a US English language pack 
 | Case | Action | Pass condition |
 | --- | --- | --- |
 | V1 · First use | Open the reviewer, hover and type a test note with **N**. Then choose **Enable voice**, select the engine and confirm. In the extension’s setup window choose **Allow microphone** if prompted. Grant access. | Opening and typing make no mic request. Voice setup reaches **Voice ready**. The extension asks under its own identity. The embedded copy asks for the local site. Neither asks for camera access. |
-| V2 · Denial | In a fresh test profile or after resetting just the relevant permission, deny access. Dismiss setup, type and save a note. Retry after granting that origin access. | Denial produces guidance, no recording and no blank comment. Typing works. Retry reaches **Voice ready** without reinstalling Glance. |
+| V2 · Denial | In a fresh test profile or after resetting just the relevant permission, deny access. Dismiss setup, type and save a note. Retry after granting that origin access. | Denial produces guidance, no recording and no blank comment. Typing works. Retry reaches **Voice ready** without reinstalling SpotCheck. |
 | V3 · Reuse | Speak five separate notes on A and B, waiting for **Voice ready** between notes. Say “purple umbrella” between two notes, at least one second after the first finishes. | The active session reuses permission. There is no prompt per note, no extra card and no “purple umbrella” in either transcript. A browser mic indicator may persist while the input is connected and muted. |
 | V4 · Revocation | With voice ready, revoke only the test site’s or test extension’s microphone permission using Chrome’s controls, if available. Reload if Chrome requests it. Try another note. | Permission loss prevents further capture until reauthorized. No silent reconnection, stray note or endless retry. If Chrome ended the input during speech, check any remaining partial text before saving. |
 
@@ -80,6 +80,6 @@ Use one row per trial. Keep the log local and omit real document text, audio and
 
 For each failure, record the smallest sequence that reproduced it and how often it occurred. Flag unexpected capture, a wrong target or a comment saved after cancellation immediately. Keep recognition errors and interaction failures separate.
 
-Choose **Voice ready** to disconnect, then **Pause**. Close the test tabs, restore any test-only permissions you changed and stop the local server with **Ctrl+C**. Confirm no Glance input remains active.
+Choose **Voice ready** to disconnect, then **Pause**. Close the test tabs, restore any test-only permissions you changed and stop the local server with **Ctrl+C**. Confirm no SpotCheck input remains active.
 
 For automated coverage run `npm test` from the repository root. The voice unit tests exercise simulated permissions, recognition events, mute timing and the watchdog. The panel tests exercise synthetic UI events. Passing these tests leaves the live-device checks above outstanding.
