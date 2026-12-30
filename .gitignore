@@ -1,0 +1,11 @@
+node_modules/
+**/dist/
+.types/
+.test-build/
+artifacts/
+.DS_Store
+*.log
+*.tgz
+.env*
+
+examples/*-review.html

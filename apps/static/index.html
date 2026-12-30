@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glance · Make a review copy</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f0;color:#17352e;font:16px/1.5 system-ui,sans-serif}
+main{width:min(93vw,680px);margin:clamp(32px,8vh,96px) auto}
+header{display:flex;align-items:center;gap:10px;margin-bottom:52px}
+header svg{border-radius:10px}
+header strong{font:600 28px Georgia,serif;letter-spacing:-1px}
+header span{margin-left:auto;font-size:12px;color:#41645b;letter-spacing:.12em;text-transform:uppercase;font-weight:650}
+h1{font:normal clamp(36px,6.1vw,55px)/1.05 Georgia,serif;letter-spacing:-.046em;margin:0 0 15px}
+p{margin:0 0 17px;color:#475f59}
+.lede{font-size:18px;max-width:595px}
+section{background:#fff;border:1px solid #dce2d9;box-shadow:0 7px 24px #20382b07;padding:14px;border-radius:21px;margin:28px 0}
+#drop{background:#f1f7f3;border:1.5px dashed #92b0a5;border-radius:13px;min-height:194px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;padding:25px;text-align:center}
+#drop.active{background:#d7eee3;border-color:#026e5c}
+#name{font-size:18px;font-weight:590;overflow-wrap:anywhere;max-width:100%}
+small{font-size:14px;color:#51675f}
+button,a{font:600 15px/1.25 system-ui,sans-serif;border-radius:9px;padding:11px 16px;cursor:pointer;text-decoration:none;display:inline-block}
+button{background:#fff;color:#1a5f4e;border:1px solid #cadbd2}
+button:hover{background:#ecf5ee}
+button:focus-visible,a:focus-visible{outline:3px solid #7ec6b7;outline-offset:2px}
+#download{background:#126350;color:white;white-space:nowrap}
+#download:hover{background:#074435}
+#download[aria-disabled=true]{color:#f8faf9;background:#91a8a0;cursor:default}
+#status{font-size:14px;color:#435c54;overflow-wrap:anywhere}
+#status.error{color:#9a3918}
+.bar{display:flex;align-items:center;gap:18px;justify-content:space-between;padding:15px 3px 2px}
+aside{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:0 4px 24px}
+h2{font:normal 23px/1.2 Georgia,serif;letter-spacing:-.03em;margin:0 0 9px}
+aside p,footer{font-size:14px;line-height:1.55;margin:0}
+footer{padding:17px 4px 0;border-top:1px solid #d9dfd7;color:#51665e}
+@media(max-width:555px){.bar{align-items:stretch;flex-direction:column;gap:9px}#download{text-align:center}aside{grid-template-columns:1fr;gap:16px}header{margin-bottom:30px}}
+</style>
+</head>
+<body>
+<main>
+<header><svg width="33" height="33" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#196b59"/><path fill="#f3fbef" d="M2.8 14Q14 -1.3 25.2 14Q14 29.3 2.8 14Z"/><circle cx="14" cy="14" r="5.2" fill="#196b59"/><circle cx="16" cy="12" r="1.8" fill="#f3fbef"/></svg><strong>Glance</strong><span>Local HTML tool</span></header>
+<h1>Make a review copy</h1>
+<p class="lede">Add a Review button to a self-contained HTML report. Send the new file to anyone who wants to comment.</p>
+<section>
+<div id="drop">
+<svg width="34" height="37" viewBox="0 0 34 37" stroke="#246a57" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 25V4m-7 7 7-7 7 7M4 21v9q0 3 3 3h20q3 0 3-3v-9"/></svg>
+<strong id="name">Drop your HTML report here</strong>
+<input type="file" accept=".html,.htm,text/html" id="file" hidden>
+<button id="choose">Choose HTML file</button>
+<small id="size">One UTF-8 file · .html or .htm</small>
+</div>
+<div class="bar"><div id="status" role="status">The original stays unchanged.</div>
+<a id="download" aria-disabled="true">Download review copy</a></div>
+</section>
+<aside><div><h2>For the reviewer</h2><p>Open the downloaded file in a browser and click <b>Review</b>. Point at a sentence and press <b>N</b> to type, or enable voice and hold <b>Space</b>.</p></div>
+<div><h2>Returning feedback</h2><p>Use <b>Copy review</b> or <b>Save notes</b> before closing the page. Send the feedback separately. Comments stay in the open tab.</p></div></aside>
+<footer>This tool processes files on your device. Use reports you trust. The copy keeps the report’s original scripts and assets. Browser dictation may send audio to a speech service.</footer>
+</main>
+<script>/* GLANCE_BUILDER */</script>
+</body>
+</html>

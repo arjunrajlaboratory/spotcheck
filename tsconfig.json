@@ -1,0 +1,16 @@
+{
+ "compilerOptions": {
+    "strict": true, "target": "ES2022", "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext", "moduleResolution": "Bundler",
+    "types": ["chrome"], "skipLibCheck": true, "noEmitOnError": true,
+    "baseUrl": ".", "paths": {
+      "@arjunrajlaboratory/glance-core": ["packages/core/src/index.ts"],
+      "@arjunrajlaboratory/glance-voice": ["packages/voice/src/index.ts"],
+      "@arjunrajlaboratory/glance": ["packages/web/src/index.ts"],
+      "@arjunrajlaboratory/glance/page": ["packages/web/src/page.ts"]
+    },
+    "declaration": true, "emitDeclarationOnly": true,
+    "rootDir": ".", "outDir": ".types", "forceConsistentCasingInFileNames": true
+ },
+ "include": ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts", "apps/static/builder.ts"]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@arjunrajlaboratory/glance-core",
+  "version": "1.2.0",
+  "description": "Sentence boundaries, review anchors and agent-ready Markdown.",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arjunrajlaboratory/glance.git",
+    "directory": "packages/core"
+  }
+}

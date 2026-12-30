@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { JSDOM, VirtualConsole } from 'jsdom';
+import { embedReview } from '@arjunrajlaboratory/glance/embed';
+
+const report = `<!doctype html><meta charset="utf-8"><title>İstanbul review</title>
+<body><button data-present>Present</button><main id="main"><p id="target">One <em>short</em> sentence. Second sentence.</p></main>
+<div id="deck"><p>Slides.</p></div>
+<script type="application/json" data-sci-data="example">{"label":"</body>", "value":9}</script>
+<script id="sci-report-runtime">document.querySelector('[data-present]').onclick=()=>document.body.classList.add('presenting');</script>
+</body></html>`;
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'glance-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+test('static • original text, markup, payloads and runtime survive byte-for-byte', () => {
+  const copy = embedReview(report);
+  assert.equal(copy.replace(/\n<script data-glance-embed="1">[\s\S]*?<\/script>\n/, ''), report);
+  assert.equal((copy.match(/<script data-glance-embed=/g) || []).length, 1);
+  assert.throws(() => embedReview(copy), /already/);
+  assert.throws(
+    () => embedReview('<meta http-equiv="Content-Security-Policy" content="script-src none">'),
+    /security policy/i
+  );
+  assert.throws(() => embedReview(' '), /nonempty/);
+});
+test('static • opening from disk requires no fetch, review is optional, deck toggling preserves the panel', async (t) => {
+  const out = join(fixture(t), 'report.html'),
+    errors = [];
+  writeFileSync(out, embedReview(report));
+  const dom = await JSDOM.fromFile(out, {
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+    virtualConsole: new VirtualConsole().on('jsdomError', (e) => errors.push(e)),
+    beforeParse(w) {
+      w.structuredClone = structuredClone;
+      w.fetch = () => {
+        errors.push('no calls expected');
+        throw Error('offline');
+      };
+    },
+  });
+  const w = dom.window,
+    d = w.document;
+  t.after(() => w.close());
+  const wait = () => new Promise((resolve) => w.requestAnimationFrame(resolve));
+  await wait();
+  assert.equal(w.location.protocol, 'file:');
+  assert.equal(d.querySelectorAll('script[src],link[rel="stylesheet"]').length, 0);
+  assert.equal(d.querySelector('[data-glance-panel]'), null);
+  d.querySelector('[data-glance-launcher]').shadowRoot.querySelector('button').click();
+  const panel = d.querySelector('[data-glance-panel]');
+  assert.ok(panel);
+  assert.equal(panel.hasAttribute('data-paused'), false);
+  d.querySelector('[data-present]').click();
+  await wait();
+  assert.equal(panel.hasAttribute('data-paused'), true);
+  assert.equal(d.querySelector('[data-glance-overlay]'), null);
+  d.body.classList.remove('presenting');
+  await wait();
+  assert.ok(d.querySelector('[data-glance-overlay]'));
+  panel.shadowRoot.getElementById('pause').click();
+  d.body.classList.add('presenting');
+  await wait();
+  d.body.classList.remove('presenting');
+  await wait();
+  assert.equal(panel.hasAttribute('data-paused'), true);
+  assert.deepEqual(errors, []);
+});
+test('static • the CLI refuses existing paths, invalid UTF-8 and accidental double embeds', (t) => {
+  const dir = fixture(t),
+    source = join(dir, 'draft.html'),
+    copy = join(dir, 'draft-review.html');
+  const run = (...args) =>
+    spawnSync(process.execPath, ['packages/web/bin/glance-embed.mjs', ...args], { encoding: 'utf8' });
+  writeFileSync(source, report);
+  assert.equal(run(source).status, 0);
+  assert.equal(readFileSync(copy, 'utf8'), embedReview(report));
+  assert.equal(run(source, source).status, 1);
+  assert.equal(run(source).status, 1);
+  assert.equal(run(copy).status, 1);
+  assert.equal(readFileSync(source, 'utf8'), report);
+  writeFileSync(source, Buffer.from([0xff, 0xfe, 0x00]));
+  assert.equal(run(source, join(dir, 'bad.html')).status, 1);
+});
+test('static • the local converter treats submitted HTML as inert text and emits the CLI result', async (t) => {
+  const html = readFileSync('apps/static/dist/Glance-Static.html', 'utf8');
+  let output;
+  const errors = [];
+  const dom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'file:///Glance-Static.html',
+    virtualConsole: new VirtualConsole().on('jsdomError', (e) => errors.push(e)),
+    beforeParse(w) {
+      w.TextDecoder = TextDecoder;
+      w.Blob = Blob;
+      w.URL.createObjectURL = (b) => {
+        output = b;
+        return 'blob:example';
+      };
+      w.URL.revokeObjectURL = () => {};
+    },
+  });
+  const w = dom.window,
+    d = w.document;
+  t.after(() => w.close());
+  const draft = report + '<script>window.reportRan=true;</script>';
+  const file = { name: 'research.html', arrayBuffer: async () => new TextEncoder().encode(draft).buffer };
+  const e = new w.Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(e, 'dataTransfer', { value: { files: [file] } });
+  w.dispatchEvent(e);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(errors, []);
+  assert.equal(w.reportRan, undefined);
+  assert.equal(d.querySelector('#download').download, 'research-review.html');
+  assert.equal(await output.text(), embedReview(draft));
+});

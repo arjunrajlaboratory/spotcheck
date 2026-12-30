@@ -1,0 +1,30 @@
+{
+  "name": "glance-workspace",
+  "private": true,
+  "version": "1.2.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test tests/*.test.cjs tests/*.test.mjs",
+    "pack:local": "npm run build && node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "esbuild": "0.25.12",
+    "jsdom": "26.1.0",
+    "typescript": "5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arjunrajlaboratory/glance.git"
+  }
+}

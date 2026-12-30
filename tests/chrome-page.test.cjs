@@ -1,0 +1,260 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+const src = ['page']
+  .map((n) =>
+    require('node:fs').readFileSync(path.join(__dirname, '../apps/chrome/dist/' + n + '.js'), 'utf8')
+  )
+  .join('\n');
+const html = `<!doctype html><title>Draft</title><body>
+<nav>Navigation</nav><main><article><h1>Article title</h1>
+<section data-message-author-role="assistant"><h2>Claim</h2>
+<p id="one">First paragraph.</p>
+<p id="two">Before. Twice as <em>many</em> survived. After.</p>
+<p id="three">Last paragraph.</p>
+<button>Hidden button</button><form><input value="secret">Hidden form</form>
+<div contenteditable="true">Secret edit</div><div style="display:none">Secret text</div>
+<span hidden>Hidden span</span><script>ignored</script>
+</section><figure><img alt="Illustration"><figcaption>Full caption</figcaption></figure></article></main>
+</body>`;
+
+function emitter() {
+  const listeners = new Set();
+  return {
+    addListener: (fn) => listeners.add(fn),
+    removeListener: (fn) => listeners.delete(fn),
+    emit: (v) => [...listeners].forEach((fn) => fn(v)),
+    size: () => listeners.size,
+  };
+}
+function setup(t, simulate = true) {
+  const dom = new JSDOM(html, {
+    url: 'https://review.test/demo',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+  });
+  const w = dom.window,
+    d = w.document,
+    el = (s) => d.querySelector(s);
+  t.after(() => w.close());
+  const onConnect = emitter();
+  w.chrome = { runtime: { id: 'demo', onConnect } };
+  w.CSS = { escape: (x) => x };
+  let top2 = 214;
+  for (const [i, node] of [...d.querySelectorAll('h1,h2,p,figure')].entries()) {
+    node.getBoundingClientRect = () => new w.DOMRect(12, node.id === 'two' ? top2 : i * 66, 560, 45);
+    node.scrollIntoView = () => {
+      top2 = 210;
+    };
+  }
+  w.Range.prototype.getBoundingClientRect = () => new w.DOMRect(132, top2, 310, 23);
+  w.Range.prototype.getClientRects = function () {
+    return [this.getBoundingClientRect()];
+  };
+  // Only unit tests bypass the trusted-event checks, since jsdom events are synthetic.
+  const inject = () =>
+    w.eval(
+      simulate ? src.replaceAll('!e.isTrusted', 'false').replaceAll('&& e.isTrusted', '&& true') : src
+    );
+  const messages = [];
+  const port = {
+    name: 'glance-review',
+    sender: { id: 'demo' },
+    onMessage: emitter(),
+    onDisconnect: emitter(),
+    postMessage: (n) => messages.push(JSON.parse(JSON.stringify(n))),
+    disconnect() {
+      this.closed = true;
+    },
+  };
+  const connect = () => onConnect.emit(port);
+  const send = (type, data = {}) => port.onMessage.emit({ type, ...data });
+  const latest = (type) => messages.findLast((m) => m.type === type);
+  const target = () => latest('target').target;
+  const pointer = (selector, type = 'pointermove', buttons = 0) =>
+    el(selector).dispatchEvent(
+      new w.MouseEvent(type, { clientX: 140, clientY: 240, bubbles: true, cancelable: true, buttons })
+    );
+  const key = (key, type = 'keydown', selector = 'body', options = {}) =>
+    el(selector).dispatchEvent(
+      new w.KeyboardEvent(type, { key, bubbles: true, cancelable: true, ...options })
+    );
+  const settle = () => new Promise((r) => w.requestAnimationFrame(() => w.requestAnimationFrame(r)));
+  const sentence = () => {
+    const p = el('#two');
+    pointer('#two', 'pointerdown', 1);
+    const range = d.createRange();
+    range.setStart(p.firstChild, p.firstChild.data.indexOf('Twice'));
+    range.setEnd(p.lastChild, p.lastChild.data.indexOf('.') + 1);
+    d.getSelection().removeAllRanges();
+    d.getSelection().addRange(range);
+    pointer('#two', 'pointerup');
+    pointer('#two', 'click');
+  };
+  inject();
+  connect();
+  return {
+    dom,
+    w,
+    d,
+    el,
+    port,
+    inject,
+    onConnect,
+    connect,
+    send,
+    messages,
+    latest,
+    target,
+    pointer,
+    key,
+    settle,
+    sentence,
+    setY: (y) => (top2 = y),
+  };
+}
+
+test('page • trusted input guard and disconnect cleanup', async (t) => {
+  const a = setup(t, false);
+  assert.equal(a.messages[0].type, 'hello');
+  assert.equal(a.messages[0].url, 'https://review.test/demo');
+  assert.equal(a.target(), null);
+  const shadowHost = a.d.documentElement.lastChild;
+  assert.equal(shadowHost.shadowRoot, null);
+  assert.equal(shadowHost.style.pointerEvents, 'none');
+  a.pointer('#one');
+  a.key(' ');
+  a.key(' ', 'keyup');
+  a.key('m');
+  assert.equal(a.latest('key'), undefined);
+  assert.equal(a.target(), null);
+  a.port.onDisconnect.emit();
+  assert.ok(!shadowHost.isConnected);
+  assert.equal(a.onConnect.size(), 0);
+  assert.equal(a.port.onMessage.size(), 0);
+});
+
+test('page • lock, release on blur, filtering, and resuming after jump', (t) => {
+  const a = setup(t);
+  a.pointer('#one');
+  const first = a.target();
+  assert.deepEqual(first, {
+    label: 'Paragraph 1',
+    path: '#one',
+    quote: 'First paragraph.',
+    section: 'Claim',
+  });
+  for (const where of ['input', 'button', '[contenteditable]'])
+    for (const key of [' ', 'n', 'k', 'x', 's', 'm']) assert.ok(a.key(key, 'keydown', where));
+  assert.ok(a.key('s', 'keydown', 'body', { metaKey: true }));
+  assert.equal(a.latest('key'), undefined);
+  assert.equal(a.key(' '), false);
+  assert.equal(a.latest('key').key, 'spaceDown');
+  a.send('state', { locked: true, voice: true });
+  a.pointer('#two');
+  assert.deepEqual(a.target(), first);
+  a.w.dispatchEvent(new a.w.FocusEvent('blur'));
+  assert.equal(a.latest('key').key, 'spaceUp');
+  assert.equal(a.latest('key').immediate, true);
+  assert.equal(a.key(' '), false);
+  assert.equal(a.latest('key').key, 'spaceDown');
+  assert.equal(a.key(' ', 'keyup'), false);
+  assert.equal(a.latest('key').key, 'spaceUp');
+  assert.equal(a.latest('key').immediate, undefined);
+  a.send('state', { locked: false, voice: true });
+  assert.equal(a.target().path, '#two');
+  a.send('jump', { target: first });
+  assert.deepEqual(a.target(), first);
+  a.pointer('#three');
+  assert.equal(a.target().path, '#three');
+  for (const key of ['n', 'k', 'x', 's', 'm']) {
+    assert.equal(a.key(key), false);
+    assert.equal(a.latest('key').key, key);
+  }
+  a.send('state', { moving: true, locked: false });
+  a.pointer('img', 'pointerdown', 1);
+  a.pointer('img', 'pointerup');
+  assert.equal(a.latest('move').target.quote, 'Full caption');
+  a.key(' ');
+  a.send('state', { locked: true });
+  a.key(' ', 'keyup', 'input');
+  assert.equal(a.latest('key').key, 'spaceUp');
+  a.port.onDisconnect.emit();
+  const n = a.messages.length;
+  assert.ok(a.key(' '));
+  a.pointer('#one');
+  assert.equal(a.messages.length, n);
+});
+
+test('page • selected words, marks, scroll positions, click release, stale note', async (t) => {
+  const a = setup(t);
+  a.sentence();
+  const target = a.target();
+  assert.equal(target.quote, 'Twice as many survived.');
+  assert.deepEqual(target.span, { start: 8, end: 31 });
+  a.pointer('#three');
+  assert.deepEqual(a.target(), target);
+  a.send('notes', { notes: [{ id: 'n1', target }] });
+  await a.settle();
+  assert.deepEqual(a.latest('positions').tops, { n1: 214 });
+  a.setY(860);
+  a.w.dispatchEvent(new a.w.Event('scroll'));
+  await a.settle();
+  assert.deepEqual(a.latest('positions').tops, {});
+  a.setY(245);
+  a.pointer('#one', 'pointerdown', 1);
+  a.pointer('#one', 'pointerup');
+  a.pointer('#three');
+  assert.equal(a.target().path, '#three');
+  a.send('jump', { target });
+  assert.equal(a.target().quote, target.quote);
+  a.pointer('#one');
+  assert.equal(a.target().path, '#one');
+  a.sentence();
+  a.key('Escape');
+  a.pointer('#three');
+  assert.equal(a.target().path, '#three');
+  a.el('em').textContent = 'few';
+  a.send('jump', { target });
+  assert.ok(a.latest('missing'));
+  a.port.onDisconnect.emit();
+});
+
+test('page • opt-in source, SPA route changes and idempotent reinjection', async (t) => {
+  const a = setup(t);
+  a.pointer('#two');
+  assert.equal(a.latest('sourceText'), undefined);
+  a.send('readText');
+  const text = a.latest('sourceText');
+  assert.equal(text.scope, 'AI response');
+  assert.doesNotMatch(text.text, /Navigation|Article title|Hidden|Secret|secret|ignored/);
+  assert.match(text.text, /First paragraph\.\s+Before\. Twice as many survived/);
+  a.el('#three').textContent = 'x'.repeat(105000);
+  a.send('readText');
+  assert.equal(a.latest('sourceText').text.length, 100000);
+  assert.ok(a.latest('sourceText').truncated);
+  a.w.history.replaceState(null, '', '/new');
+  a.w.dispatchEvent(new a.w.PopStateEvent('popstate'));
+  assert.equal(a.latest('hello').url, 'https://review.test/new');
+  assert.equal(a.target(), null);
+  a.inject();
+  assert.ok(a.port.closed);
+  assert.equal(a.onConnect.size(), 1);
+  a.connect();
+  const n = a.messages.length;
+  a.pointer('#one');
+  assert.equal(a.messages.length, n + 1);
+  a.port.onDisconnect.emit();
+});
+
+test('page • nested chart with image role uses the figure and its caption', (t) => {
+  const a = setup(t);
+  a.el('figure').insertAdjacentHTML(
+    'afterbegin',
+    '<svg role="img" aria-label="nested"><rect id="chart"></rect></svg>'
+  );
+  a.pointer('#chart');
+  assert.match(a.target().label, /Figure/);
+  assert.equal(a.target().quote, 'Full caption');
+});

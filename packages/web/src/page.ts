@@ -1,0 +1,953 @@
+import type { GlanceSpan, GlanceTarget, GlanceNote } from '@arjunrajlaboratory/glance-core';
+import { createSentenceDetector } from './sentences.js';
+import type { CommandKey, PanelMessage, PageMessage } from './messages.js';
+export type { CommandKey, PanelMessage, PageMessage } from './messages.js';
+
+export interface PageAdapter {
+  send(message: PanelMessage): void;
+  destroy(): void;
+}
+
+/** Shared DOM adapter. The host supplies a local callback or a Chrome port. */
+export function attachPage(
+  emit: (message: PageMessage) => void,
+  scopeRoot: Element = document.body,
+  onExit?: () => void
+): PageAdapter {
+  const life = new AbortController();
+  function listen<K extends keyof WindowEventMap>(
+    where: EventTarget,
+    name: K,
+    fn: (event: WindowEventMap[K]) => void
+  ) {
+    where.addEventListener(name, fn as EventListener, { capture: true, signal: life.signal });
+  }
+  interface Item {
+    el: Element;
+    range: Range | null;
+    target: GlanceTarget;
+    id?: string;
+  }
+  interface Pointer {
+    node: EventTarget | null;
+    x: number;
+    y: number;
+  }
+  interface Catalog {
+    list: Element[];
+    headings: Element[];
+    numbered: Map<Element, { label: string; heading?: Element }>;
+  }
+  let host: HTMLElement, shadow: ShadowRoot, layers: HTMLElement, speechFlag: HTMLElement;
+  let mutations: MutationObserver, resizes: ResizeObserver;
+  let timer = 0,
+    poll = 0,
+    frame = 0;
+  let active: Item | null = null,
+    pointer: Pointer | null = null;
+  let pinned = false,
+    visited = false,
+    dragging = false,
+    wide = false;
+  let held = false,
+    locked = false,
+    moving = false,
+    pageKey: string | undefined;
+  let marks: Item[] = [],
+    notes: Pick<GlanceNote, 'id' | 'target'>[] = [];
+  let index: Catalog | null = null,
+    lastPositions = '',
+    lastTarget = '';
+  let clickTalk = false,
+    clickLive = false,
+    pendingClick = 0;
+  let press: { x: number; y: number; el: Element } | null = null;
+  let clickItem: Item | null = null;
+  function dispose() {
+    if (life.signal.aborted) return;
+    life.abort();
+    clearTimeout(pendingClick);
+
+    clearTimeout(timer);
+    clearInterval(poll);
+    cancelAnimationFrame(frame);
+    mutations?.disconnect();
+    resizes?.disconnect();
+    host?.remove();
+    onExit?.();
+  }
+  function post(message: PageMessage) {
+    if (!life.signal.aborted) emit(message);
+  }
+  const inside = (node: EventTarget | null): node is Node =>
+    node instanceof Node && scopeRoot.contains(node);
+  const panelEvent = (event: Event) =>
+    event.composedPath().some((n) => n instanceof Element && n.hasAttribute('data-glance-panel'));
+
+  const clean = (text?: string | null) => (text || '').replace(/\s+/g, ' ').trim();
+  const cut = (text: string, n: number) => (text.length > n ? text.slice(0, n - 1).trim() + '…' : text);
+  const controls =
+    'a[href],button,input,textarea,select,option,summary,form,audio,video,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="searchbox"],[role="button"],[role="combobox"],[role="slider"],[role="menuitem"],[role="link"],[role="switch"],[role="checkbox"],[role="application"]';
+  const ignore =
+    'script,style,template,noscript,[hidden],[aria-hidden="true"],[inert],input,textarea,select,button,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-glance-ignore],[data-glance-panel]';
+  const sentences = createSentenceDetector(ignore);
+  const prose = 'p,[role="paragraph"],li,blockquote,dd,div,section,article,main,aside';
+  const atomic = '[data-glance-block],figure,table,pre,picture,[role="img"]';
+  const semantic =
+    atomic +
+    ',h1,h2,h3,h4,h5,h6,p,li,blockquote,dt,dd,img,svg,canvas,video,[role="heading"],[role="paragraph"]';
+  const fallback = 'div,section,article,main,aside,header,footer,figcaption';
+  const names: Record<string, string> = {
+    figure: 'Figure',
+    table: 'Table',
+    pre: 'Code',
+    img: 'Image',
+    picture: 'Image',
+    svg: 'Figure',
+    canvas: 'Chart',
+    video: 'Video',
+    p: 'Paragraph',
+    li: 'List item',
+    blockquote: 'Quote',
+    dt: 'Term',
+    dd: 'Definition',
+  };
+  const heading = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
+  const parent = (node: EventTarget | null) =>
+    node instanceof Element ? node : node instanceof Node ? node.parentElement : null;
+  function inControl(event: Event) {
+    return (
+      document.designMode === 'on' ||
+      event
+        .composedPath()
+        .some(
+          (el) =>
+            el instanceof Element &&
+            ((el instanceof HTMLElement && el.isContentEditable) || el.matches(controls))
+        )
+    );
+  }
+  function block(node: EventTarget | null) {
+    const el = parent(node);
+    if (!el || !inside(el) || el.closest(ignore)) return null;
+    const found =
+      el.closest('[data-glance-block]') ||
+      el.closest('figure,table,pre') ||
+      el.closest(atomic) ||
+      el.closest(semantic) ||
+      el.closest('a[href]');
+    if (found && inside(found)) return found;
+    // Support sites that render prose in generic containers. Never outline
+    // a whole app shell just because the pointer is in its left margin.
+    const box = el.closest(fallback);
+    if (!box || !inside(box) || box === host || box.querySelector(semantic + ',div,article,section,main'))
+      return null;
+    return clean(box.textContent) ? box : null;
+  }
+  function quoteFor(el: Element) {
+    const caption = el.querySelector<HTMLElement>('figcaption,caption');
+    const description =
+      caption?.innerText ||
+      caption?.textContent ||
+      el.getAttribute('alt') ||
+      el.querySelector<HTMLImageElement>('img[alt]')?.alt ||
+      el.getAttribute('aria-label') ||
+      el.querySelector('svg title')?.textContent;
+    return cut(
+      clean(description || (el instanceof HTMLElement && el.innerText) || el.textContent) ||
+        el.id ||
+        el.localName,
+      480
+    );
+  }
+  function path(el: Element | null) {
+    const parts = [];
+    while (el && el !== document.documentElement) {
+      if (el.id && window.CSS && document.getElementById(el.id) === el) {
+        parts.unshift('#' + CSS.escape(el.id));
+        break;
+      }
+      let ordinal = 1;
+      for (let prev = el.previousElementSibling; prev; prev = prev.previousElementSibling)
+        if (prev.localName === el.localName) ordinal++;
+      const tag = window.CSS ? CSS.escape(el.localName) : el.localName;
+      parts.unshift(tag + ':nth-of-type(' + ordinal + ')');
+      el = el.parentElement;
+    }
+    return parts.join(' > ');
+  }
+  function find(selector: string) {
+    try {
+      const el = document.querySelector(selector);
+      return el && inside(el) && el !== host && !el.closest(ignore) ? el : null;
+    } catch {
+      return null;
+    }
+  }
+  // No document-wide geometry reads on hover. Only build a semantic index
+  // when a label or a keyboard step is needed, and invalidate it on edits.
+  function catalog(): Catalog {
+    if (index) return index;
+    const numbered: Catalog['numbered'] = new Map(),
+      counts = new Map<string, number>();
+    const list: Element[] = [],
+      headings: Element[] = [];
+    for (const el of scopeRoot.querySelectorAll(semantic)) {
+      if (el.closest(ignore) || el.parentElement?.closest(atomic)) continue;
+      const isHeading = el.matches(heading);
+      if (isHeading) headings.push(el);
+      const kind =
+        cut(clean(el.getAttribute('data-glance-block')), 60) ||
+        (isHeading ? 'Heading' : names[el.localName] || 'Passage');
+      const n = (counts.get(kind) || 0) + 1;
+      counts.set(kind, n);
+      numbered.set(el, { label: kind + ' ' + n, heading: headings.at(-1) });
+      list.push(el);
+    }
+    if (!list.length)
+      for (const el of scopeRoot.querySelectorAll('div,section,article,main')) {
+        if (block(el) === el) list.push(el);
+      }
+    return (index = { list, numbered, headings });
+  }
+  function describe(el: Element | null, span?: GlanceSpan, range: Range | null = null): Item | null {
+    if (!el?.isConnected || !inside(el)) return null;
+    const { numbered, headings } = catalog(),
+      info = numbered.get(el);
+    const h = info ? info.heading : headings.findLast((node) => node.compareDocumentPosition(el) & 4);
+    const target: GlanceTarget = {
+      label: info?.label || 'Passage',
+      section: cut(clean(h?.textContent), 115),
+      path: path(el),
+      quote: range ? rangeText(range) : quoteFor(el),
+    };
+    if (span) target.span = span;
+    return target.quote ? { el, target, range } : null;
+  }
+
+  // Store character offsets within start and end blocks, independent of
+  // formatting spans. Read text without cloning or changing the live page.
+  function rangeText(r: Range) {
+    const root = r.commonAncestorContainer;
+    if (root.nodeType === 3) return clean(r.toString());
+    const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    const parts = [];
+    let lastBlock = null;
+    for (let node = it.nextNode(); node; node = it.nextNode()) {
+      if (!r.intersectsNode(node)) continue;
+      if (node instanceof Element) {
+        if (node.localName === 'br') parts.push(' ');
+        continue;
+      }
+      if (!(node instanceof Text)) continue;
+      const el = node.parentElement;
+      if (!el || el.closest(ignore)) continue;
+      let hidden = false;
+      for (let p: Element | null = el; p && p !== root; p = p.parentElement) {
+        if (invisible(p)) {
+          hidden = true;
+          break;
+        }
+      }
+      if (hidden) continue;
+      const container = el.closest('p,li,h1,h2,h3,h4,h5,h6,div,section,td,th,figcaption,pre,blockquote');
+      if (lastBlock !== container) parts.push(' ');
+      lastBlock = container;
+      parts.push(
+        node.data.slice(
+          node === r.startContainer ? r.startOffset : 0,
+          node === r.endContainer ? r.endOffset : node.length
+        )
+      );
+    }
+    return clean(parts.join(''));
+  }
+  function point(el: Element | null, offset: number, end: boolean): [Text, number] | null {
+    if (!el || !Number.isSafeInteger(offset) || offset < 0) return null;
+    const it = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let text = it.nextNode(); text; text = it.nextNode()) {
+      if (!(text instanceof Text)) continue;
+      if (offset < text.length || (end && offset === text.length)) return [text, offset];
+      offset -= text.length;
+    }
+    return null;
+  }
+  function restore(el: Element, span: GlanceSpan) {
+    const last = span.endPath ? find(span.endPath) : el;
+    const a = point(el, span.start, false),
+      b = point(last, span.end, true);
+    if (!a || !b) return null;
+    const r = document.createRange();
+    r.setStart(...a);
+    r.setEnd(...b);
+    return r.collapsed ? null : r;
+  }
+  function capture() {
+    const sel = document.getSelection();
+    if (!sel?.rangeCount || sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    if (r.startContainer.getRootNode() !== document || r.endContainer.getRootNode() !== document)
+      return null;
+    if (
+      !inside(r.startContainer) ||
+      !inside(r.endContainer) ||
+      parent(r.startContainer)?.closest(ignore) ||
+      parent(r.endContainer)?.closest(ignore)
+    )
+      return null;
+    const start = block(r.startContainer),
+      end = block(r.endContainer);
+    const candidates =
+      start && end
+        ? start === end
+          ? [start]
+          : [start, end]
+        : catalog().list.filter((el) => r.intersectsNode(el));
+    const segments = [];
+    for (const el of candidates) {
+      const segment = document.createRange();
+      segment.selectNodeContents(el);
+      if (el.contains(r.startContainer)) segment.setStart(r.startContainer, r.startOffset);
+      if (el.contains(r.endContainer)) segment.setEnd(r.endContainer, r.endOffset);
+      const text = segment.toString();
+      if (!text.trim()) continue;
+      const prefix = document.createRange();
+      prefix.selectNodeContents(el);
+      prefix.setEnd(segment.startContainer, segment.startOffset);
+      const offset = prefix.toString().length;
+      segments.push({
+        el,
+        start: offset + text.length - text.trimStart().length,
+        end: offset + text.trimEnd().length,
+      });
+    }
+    if (!segments.length) return null;
+    const a = segments[0],
+      z = segments[segments.length - 1],
+      span: GlanceSpan = { start: a.start, end: z.end };
+    if (a.el !== z.el) span.endPath = path(z.el);
+    const range = restore(a.el, span);
+    return range ? describe(a.el, span, range) : null;
+  }
+  function resolve(target: GlanceTarget) {
+    if (!target?.path) return null;
+    const el = find(target.path);
+    if (!el) return null;
+    const range = target.span ? restore(el, target.span) : null;
+    if (target.span && !range) return null;
+    if ((range ? rangeText(range) : quoteFor(el)) !== target.quote) return null;
+    return { el, range, target };
+  }
+  function refreshMarks() {
+    marks = [];
+    for (const { id, target } of notes) {
+      const item = resolve(target);
+      if (item) marks.push({ ...item, id: String(id) });
+    }
+    lastPositions = '';
+    redraw();
+  }
+
+  const visible = (r: DOMRect) =>
+    r.width > 0 &&
+    r.height > 0 &&
+    r.right > 0 &&
+    r.bottom > 0 &&
+    r.top < innerHeight &&
+    r.left < innerWidth;
+  const colors = {
+    active: 'background:#12ad880c;border:2px solid #0d987e;border-radius:8px;box-shadow:0 0 0 1px #fff8',
+    context: 'background:#12ad880a;border:1.5px solid #239b838c;border-radius:8px',
+    selected: 'background:#22b69738;box-shadow:inset 0 -2px #04866f;border-radius:3px',
+    saved: 'background:#f8cc4547;box-shadow:inset 0 -1px #e3b73378;border-radius:3px',
+    edge: 'background:#65b2a1;border-radius:3px',
+  };
+  function paint() {
+    frame = 0;
+    if (life.signal.aborted) return;
+    if (!host.isConnected) document.documentElement.append(host);
+    const shapes: [keyof typeof colors, number, number, number, number][] = [];
+    const tops: Record<string, number> = Object.create(null);
+    function draw(item: Item | null, current: boolean) {
+      if (!item?.el.isConnected) return;
+      const box = (item.range || item.el).getBoundingClientRect();
+      if (!visible(box)) return;
+      if (!current && item.id) tops[item.id] = Math.round(Math.max(0, box.top));
+      if (item.range) {
+        if (
+          !current &&
+          active?.range &&
+          item.target.path === active.target.path &&
+          JSON.stringify(item.target.span) === JSON.stringify(active.target.span)
+        )
+          return;
+        if (current && item.target.sentence) {
+          const b = item.el.getBoundingClientRect();
+          shapes.push(['context', b.left - 7, b.top - 5, b.width + 14, b.height + 10]);
+        }
+        // A Range around formatted text can return both an inline wrapper
+        // and its glyph runs. Paint matching rectangles only once.
+        const painted = new Set<string>();
+        for (const r of item.range.getClientRects()) {
+          const id = [r.left, r.top, r.width, r.height].map(Math.round).join(',');
+          if (painted.has(id)) continue;
+          painted.add(id);
+          if (visible(r))
+            shapes.push([current ? 'selected' : 'saved', r.left, r.top - 1, r.width, r.height + 2]);
+        }
+      } else if (current)
+        shapes.push(['active', box.left - 7, box.top - 5, box.width + 14, box.height + 10]);
+      else shapes.push(['edge', Math.min(innerWidth - 4, box.right + 9), box.top, 3, box.height]);
+    }
+    for (const m of marks) draw(m, false);
+    draw(active, true);
+    while (layers.childElementCount > shapes.length) layers.lastChild?.remove();
+    shapes.forEach(([style, x, y, w, h], i) => {
+      const node =
+        (layers.children[i] as HTMLElement | undefined) ||
+        layers.appendChild(document.createElement('i'));
+      node.style.cssText =
+        'position:absolute;pointer-events:none;box-sizing:border-box;' +
+        colors[style] +
+        ';left:' +
+        x +
+        'px;top:' +
+        y +
+        'px;width:' +
+        w +
+        'px;height:' +
+        h +
+        'px';
+    });
+    const key = JSON.stringify([tops, innerHeight]);
+    if (key !== lastPositions) {
+      lastPositions = key;
+      post({ type: 'positions', tops, height: innerHeight });
+    }
+  }
+  function redraw() {
+    if (!frame && !life.signal.aborted) frame = requestAnimationFrame(paint);
+  }
+
+  // Only called in response to the panel's explicit "include text" command.
+  function invisible(el: Element) {
+    const style = getComputedStyle(el);
+    return (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.opacity === '0' ||
+      style.contentVisibility === 'hidden'
+    );
+  }
+  function readText() {
+    const response = active?.el.closest('[data-message-author-role="assistant"]');
+    const article = active?.el.closest('article');
+    const choices = [
+      response,
+      article,
+      active?.el.closest('main,[role="main"]'),
+      scopeRoot.querySelector('main,[role="main"]'),
+    ];
+    const root = choices.find((el): el is Element => !!el && inside(el)) || scopeRoot;
+    const scope = root === response ? 'AI response' : root === article ? 'Article' : 'Page text';
+    const exclude =
+      ignore +
+      ',nav,[role="navigation"],form,option,iframe,object,embed,canvas,svg,audio,video,[role="button"],[role="menu"],[role="toolbar"],[role="combobox"],[role="searchbox"],[role="slider"],[role="switch"]';
+    const line =
+      'p,div,li,h1,h2,h3,h4,h5,h6,figcaption,article,section,blockquote,pre,dd,dt,tr,header,footer';
+    let text = '',
+      prior = null;
+    let allowed = root && !root.closest(exclude);
+    for (let el: Element | null = root; el && allowed; el = el.parentElement) allowed = !invisible(el);
+    if (allowed) {
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+        acceptNode(el) {
+          if (!(el instanceof Element)) return NodeFilter.FILTER_ACCEPT;
+          if (el === host || el.matches(exclude) || invisible(el)) return NodeFilter.FILTER_REJECT;
+          return el.matches('br,td,th') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        },
+      });
+      for (let node = walk.nextNode(); node && text.length <= 100000; node = walk.nextNode()) {
+        if (node instanceof Element) {
+          text += node.localName === 'br' ? '\n' : '\t';
+          continue;
+        }
+        if (!(node instanceof Text) || !node.parentElement) continue;
+        const parent = node.parentElement;
+        const container = parent.closest(line);
+        const pre = container?.localName === 'pre';
+        if (!pre && !node.data.trim()) {
+          if (prior === container && text && !/\s$/.test(text)) text += ' ';
+          continue;
+        }
+        if (container !== prior && text) text += '\n\n';
+        prior = container;
+        text += pre ? node.data : node.data.replace(/\s+/g, ' ');
+      }
+    }
+    post({
+      type: 'sourceText',
+      scope,
+      text: text.slice(0, 100000).trim(),
+      truncated: text.length > 100000,
+    });
+  }
+
+  function choose(item: Item | null) {
+    active = item;
+    const target = item?.target || null;
+    const key = JSON.stringify(target);
+    if (key !== lastTarget) {
+      lastTarget = key;
+      post({ type: 'target', target });
+    }
+    redraw();
+  }
+  function clearSelection() {
+    if (pinned) document.getSelection()?.removeAllRanges();
+    pinned = visited = false;
+  }
+  // A sentence is a transient range. A dragged range is pinned until release.
+  function underPointer(el: Element | null): Item | null {
+    if (!el || !pointer) return null;
+    const hit =
+      !wide && el.matches(prose) && !el.matches(atomic) ? sentences.at(el, pointer.x, pointer.y) : null;
+    if (hit) {
+      if (
+        el === active?.el &&
+        active.target.sentence === hit.index &&
+        active.target.span?.start === hit.start &&
+        active.target.span?.end === hit.end &&
+        active.target.context === hit.context &&
+        !active.range?.collapsed
+      )
+        return active;
+      const span = { start: hit.start, end: hit.end };
+      const range = restore(el, span);
+      const item = range && describe(el, span, range);
+      if (item) {
+        item.target.sentence = hit.index;
+        item.target.context = hit.context;
+        return item;
+      }
+    }
+    return el === active?.el && !active.range ? active : describe(el);
+  }
+  function follow(fresh = false) {
+    if (locked || held || pinned || dragging || visited || pendingClick || !pointer) return;
+    if (fresh && document.elementFromPoint)
+      pointer.node = document.elementFromPoint(pointer.x, pointer.y);
+    const el = block(pointer.node);
+    if (!el) return; // Keep the last passage when crossing the gutter to the side panel.
+    const item = underPointer(el);
+    if (item !== active) choose(item);
+  }
+  function release() {
+    clearSelection();
+    if (active?.range) choose(describe(active.el));
+    follow(true);
+  }
+  function visit(item: Item | null) {
+    if (!item) {
+      post({ type: 'missing' });
+      return;
+    }
+    clearSelection();
+    visited = true;
+    choose(item);
+    const box = (item.range || item.el).getBoundingClientRect();
+    if (box.top < 8 || box.bottom > innerHeight - 8 || !visible(box)) {
+      item.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      if (item.range) {
+        const r = item.range.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > innerHeight)
+          window.scrollBy({ top: r.top - innerHeight * 0.35, behavior: 'instant' });
+      }
+    }
+  }
+  function step(delta: number) {
+    const { list } = catalog();
+    let i = active ? list.indexOf(active.el) : -1;
+    if (i < 0 && delta === -1) i = list.length;
+    for (i += delta; i >= 0 && i < list.length; i += delta) {
+      const el = list[i],
+        box = el.getBoundingClientRect();
+      if (box.width < 8 || box.height < 6 || getComputedStyle(el).visibility === 'hidden') continue;
+      const item = describe(el);
+      if (item) {
+        visit(item);
+        return;
+      }
+    }
+  }
+  function receive(msg: PanelMessage) {
+    if (!msg || life.signal.aborted) return;
+    switch (msg.type) {
+      case 'notes':
+        notes = Array.isArray(msg.notes) ? msg.notes : [];
+        refreshMarks();
+        break;
+      case 'state': {
+        const old = locked;
+        locked = !!msg.locked;
+        clickTalk = !!(msg.voice && msg.clickTalk);
+        clickLive = !!msg.clickLive;
+        speechFlag.hidden = !clickLive;
+        if (!clickTalk || locked || msg.moving) dropClick();
+        if (msg.moving && !moving) release();
+        moving = !!msg.moving;
+        if (old && !locked && !pinned) {
+          visited = false;
+          follow(true);
+        }
+        break;
+      }
+      case 'scope':
+        wide = msg.wide;
+        follow();
+        break;
+      case 'paragraphKey':
+        // The native side panel can keep keyboard focus after voice setup.
+        // Resolve the range here so the preview and saved anchor always agree.
+        if (!msg.down) finishKey(msg.immediate);
+        else if (!held && !moving && !locked && !dragging) {
+          if (!pinned && active?.target.sentence) choose(describe(active.el));
+          held = true;
+          sendKey('spaceDown');
+        }
+        break;
+      case 'jump':
+        visit(resolve(msg.target));
+        break;
+      case 'release':
+        release();
+        break;
+      case 'step':
+        if (!locked) step(msg.delta < 0 ? -1 : 1);
+        break;
+      case 'readText':
+        readText();
+        break;
+    }
+  }
+
+  const remember = (e: MouseEvent) => {
+    pointer = { node: e.target, x: e.clientX, y: e.clientY };
+  };
+  const modified = (e: MouseEvent) => e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
+  const interactive = (e: MouseEvent) =>
+    inControl(e) ||
+    !!parent(e.target)?.closest(
+      'label,[data-sci-interactive],[onclick],[draggable="true"],[tabindex]:not([tabindex="-1"]),[role="tab"],[role="option"],[role="treeitem"],[role="radio"],[role="listbox"],[role="dialog"]'
+    );
+  function dropClick() {
+    clearTimeout(pendingClick);
+    pendingClick = 0;
+    press = clickItem = null;
+  }
+  function down(e: PointerEvent) {
+    if (!e.isTrusted || panelEvent(e)) return;
+    dropClick();
+    if (clickLive) {
+      if (e.button === 0) post({ type: 'stopClick', immediate: interactive(e) });
+      return;
+    }
+    if (!inside(e.target) || e.button !== 0 || locked || held || inControl(e)) return;
+    const el = block(e.target);
+    // A click that clears a manual selection, repositions a note or activates
+    // an interactive control can never double as a microphone command.
+    if (
+      clickTalk &&
+      el &&
+      !moving &&
+      !pinned &&
+      !modified(e) &&
+      !interactive(e) &&
+      e.pointerType !== 'touch' &&
+      document.getSelection()?.isCollapsed !== false &&
+      getComputedStyle(parent(e.target) || el).cursor !== 'pointer'
+    ) {
+      press = { x: e.clientX, y: e.clientY, el };
+    }
+    clearSelection();
+    dragging = true;
+    remember(e);
+  }
+  function up(e: PointerEvent) {
+    if (!e.isTrusted || !dragging || e.button !== 0) return;
+    dragging = false;
+    if (!inside(e.target) || panelEvent(e) || locked || held || inControl(e)) return;
+    remember(e);
+    const selection = capture();
+    const item = selection || underPointer(block(e.target));
+    pinned = !!selection;
+    choose(item);
+    if (moving && item) {
+      moving = false;
+      post({ type: 'move', target: item.target });
+    } else if (
+      press &&
+      item &&
+      !pinned &&
+      item.el === press.el &&
+      !modified(e) &&
+      Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5
+    )
+      clickItem = item;
+    press = null;
+  }
+  function click(e: MouseEvent) {
+    if (!e.isTrusted || !clickItem) return;
+    const item = clickItem;
+    clickItem = null;
+    if (
+      locked ||
+      held ||
+      moving ||
+      pinned ||
+      !clickTalk ||
+      modified(e) ||
+      e.detail !== 1 ||
+      e.button !== 0 ||
+      interactive(e) ||
+      block(e.target) !== item.el
+    )
+      return;
+    // Only a completed, unhandled single click counts. A second press cancels
+    // this window before native double-click word selection occurs.
+    pendingClick = setTimeout(() => {
+      pendingClick = 0;
+      if (
+        e.defaultPrevented ||
+        document.hidden ||
+        locked ||
+        held ||
+        !clickTalk ||
+        document.getSelection()?.isCollapsed === false ||
+        !item.el.isConnected ||
+        !resolve(item.target)
+      ) {
+        follow(true);
+        return;
+      }
+      post({ type: 'startClick', target: item.target });
+    }, 275);
+  }
+  function hover(e: PointerEvent) {
+    if (!e.isTrusted || e.pointerType === 'touch' || panelEvent(e)) return;
+    if (!inside(e.target)) {
+      pointer = null;
+      // Keep the quote visible while the pointer crosses the gap to the panel.
+      return;
+    }
+    remember(e);
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 5) press = null;
+    if (e.buttons) return;
+    dragging = visited = false;
+    wide = e.shiftKey;
+    if (!inControl(e) || parent(e.target)?.closest('a[href]')) follow();
+  }
+  function sendKey(key: CommandKey, immediate = false) {
+    post({ type: 'key', key, target: active?.target || null, ...(immediate ? { immediate: true } : {}) });
+  }
+  function suppress(e: KeyboardEvent) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  function keydown(e: KeyboardEvent) {
+    if (!e.isTrusted || e.isComposing || panelEvent(e)) return;
+    if (!active && !held && !locked && !moving) return;
+    if (
+      (!active || (!pointer && !pinned && !visited)) &&
+      !held &&
+      !locked &&
+      !moving &&
+      scopeRoot !== document.body
+    )
+      return;
+    if (scopeRoot !== document.body && e.target !== document.body && !inside(e.target) && !held) return;
+    const key = e.key.toLowerCase();
+    if (pendingClick) {
+      dropClick();
+      if (key === 'escape') {
+        follow(true);
+        return;
+      }
+    }
+    if (key === 'escape' && clickLive) {
+      suppress(e);
+      sendKey('escape');
+      return;
+    }
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || inControl(e)) return;
+    if (key === 'shift') {
+      wide = true;
+      follow();
+      return;
+    }
+    if (key === 'escape') {
+      if (pinned || visited || locked || moving || held) {
+        suppress(e);
+        held = dragging = false;
+        sendKey('escape');
+        release();
+      }
+      return;
+    }
+    if (e.shiftKey && key !== ' ') return;
+    if (key === ' ' && held) {
+      suppress(e);
+      return;
+    }
+    if (
+      (locked && key !== ' ') ||
+      held ||
+      moving ||
+      dragging ||
+      (key !== ' ' && key !== 'n' && key !== 'k' && key !== 'x' && key !== 's' && key !== 'm')
+    )
+      return;
+    suppress(e);
+    if (e.repeat) return;
+    if (key === ' ') {
+      if (e.shiftKey && !pinned && !locked && active?.target.sentence) choose(describe(active.el));
+      held = true;
+      sendKey('spaceDown');
+    } else sendKey(key);
+  }
+  function finishKey(immediate = false) {
+    if (immediate) {
+      dropClick();
+      wide = dragging = false;
+      if (clickLive) post({ type: 'stopClick', immediate: true });
+    }
+    if (held) {
+      held = false;
+      sendKey('spaceUp', immediate);
+      follow(true);
+    } else if (immediate && locked) sendKey('spaceUp', true);
+  }
+  function keyup(e: KeyboardEvent) {
+    if (!e.isTrusted) return;
+    if (e.key === 'Shift') {
+      wide = false;
+      follow();
+      return;
+    }
+    if (!held || (e.key !== ' ' && e.code !== 'Space')) return;
+    suppress(e);
+    finishKey();
+  }
+
+  function route() {
+    const key =
+      location.origin +
+      location.pathname +
+      location.search +
+      (/^#(?:!|\/)/.test(location.hash) ? location.hash : '');
+    if (pageKey === key) return false;
+    const initial = pageKey === undefined;
+    dropClick();
+    sentences.reset();
+    wide = clickLive = clickTalk = false;
+    speechFlag.hidden = true;
+    pageKey = key;
+    index = active = pointer = null;
+    notes = [];
+    marks = [];
+    lastPositions = lastTarget = '';
+    locked = held = pinned = visited = moving = dragging = false;
+    post({ type: 'hello', url: location.href, title: document.title });
+    const current = document.activeElement;
+    const existing = !initial || current?.closest?.(controls) ? null : capture();
+    pinned = !!existing;
+    choose(existing);
+    return true;
+  }
+  function changed() {
+    sentences.reset();
+    if (timer || life.signal.aborted) return;
+    timer = setTimeout(() => {
+      timer = 0;
+      index = null;
+      if (route()) return;
+      if (active && !locked && !held && !dragging) {
+        const restored = resolve(active.target);
+        if (!restored) {
+          pinned = visited = false;
+          choose(active.el.isConnected ? describe(active.el) : null);
+        } else active = restored;
+      }
+      refreshMarks();
+    }, 200);
+  }
+  function mount() {
+    host = document.createElement('div');
+    host.setAttribute('data-glance-overlay', '');
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText =
+      'all:initial!important;display:block!important;position:fixed!important;inset:0!important;overflow:hidden!important;contain:strict!important;pointer-events:none!important;z-index:2147483646!important';
+    shadow = host.attachShadow({ mode: 'closed' });
+    const printStyle = shadow.appendChild(document.createElement('style'));
+    printStyle.textContent = '@media print{div{display:none!important}}';
+    layers = shadow.appendChild(document.createElement('div'));
+    speechFlag = shadow.appendChild(document.createElement('div'));
+    speechFlag.style.cssText =
+      'position:absolute;left:50%;bottom:18px;transform:translateX(-50%);' +
+      'white-space:nowrap;color:white;background:#8d3025;border-radius:25px;padding:9px 18px;' +
+      'box-shadow:0 3px 14px #0002;font:550 14px/1.4 system-ui,sans-serif;pointer-events:none';
+    speechFlag.textContent = '●  Listening   ·   Click to finish   ·   Esc cancels';
+    speechFlag.hidden = true;
+    document.documentElement.append(host);
+    listen(window, 'pagehide', dispose);
+    listen(window, 'pointermove', hover);
+    listen(window, 'pointerdown', down);
+    listen(window, 'pointerup', up);
+    listen(window, 'pointercancel', () => {
+      dragging = false;
+      dropClick();
+    });
+    listen(window, 'click', click);
+    listen(window, 'keydown', keydown);
+    listen(window, 'keyup', keyup);
+    listen(window, 'blur', (e) => {
+      if (e.target === window && e.isTrusted) {
+        dragging = false;
+        finishKey(true);
+      }
+    });
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) finishKey(true);
+      },
+      { signal: life.signal }
+    );
+    listen(window, 'scroll', () => {
+      follow(true);
+      redraw();
+    });
+    listen(window, 'resize', redraw);
+    listen(window, 'popstate', route);
+    listen(window, 'hashchange', route);
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    if (navigation) navigation.addEventListener('currententrychange', route, { signal: life.signal });
+    else poll = setInterval(route, 900);
+    mutations = new MutationObserver(changed);
+    mutations.observe(scopeRoot, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'open', 'aria-hidden'],
+    });
+    if (window.ResizeObserver) {
+      resizes = new ResizeObserver(redraw);
+      resizes.observe(document.documentElement);
+      if (document.body) resizes.observe(document.body);
+    }
+    route();
+  }
+  mount();
+  return { send: receive, destroy: dispose };
+}

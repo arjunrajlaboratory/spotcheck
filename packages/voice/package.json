@@ -1,0 +1,25 @@
+{
+  "name": "@arjunrajlaboratory/glance-voice",
+  "version": "1.2.0",
+  "description": "Push-to-talk dictation with late transcript handling and optional on-device recognition.",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arjunrajlaboratory/glance.git",
+    "directory": "packages/voice"
+  }
+}
