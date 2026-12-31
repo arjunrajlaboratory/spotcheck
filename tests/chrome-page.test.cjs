@@ -37,7 +37,10 @@ function setup(t, simulate = true) {
   const w = dom.window,
     d = w.document,
     el = (s) => d.querySelector(s);
-  t.after(() => w.close());
+  t.after(() => {
+    w.dispatchEvent(new w.Event('pagehide'));
+    w.close();
+  });
   const onConnect = emitter();
   w.chrome = { runtime: { id: 'demo', onConnect } };
   w.CSS = { escape: (x) => x };
@@ -398,4 +401,59 @@ test('page • an unannotated block can have bounded guides with no ignored text
   assert.equal(inline.guide, 'a'.repeat(2398) + '…');
   a.pointer('#one [data-spotcheck-ignore]');
   assert.equal(a.latest('target').inline, undefined);
+});
+
+test('page • whole blocks and headings omit hidden descendants before and after a change', async (t) => {
+  const a = setup(t);
+  a.el('h2').innerHTML = 'Claim <span>Internal heading</span>';
+  a.el('#one').innerHTML =
+    'Public <span hidden>Hidden</span><b style="display:none">Secret</b>text. ' +
+    '<i data-glance-ignore>Private aside</i>';
+  a.pointer('#one');
+  assert.equal(a.target().quote, 'Public text.');
+  a.el('h2 span').setAttribute('aria-hidden', 'true');
+  await a.settle();
+  assert.equal(a.target().section, 'Claim');
+  a.el('#one').innerHTML = '<em data-spotcheck-ignore>Private only</em>';
+  await a.settle();
+  assert.equal(a.target(), null);
+});
+
+test('page • hiding the parent of a single text node clears its pin', async (t) => {
+  const a = setup(t);
+  a.pointer('#two em', 'pointerdown', 1);
+  const range = a.d.createRange();
+  const text = a.el('#two em').firstChild;
+  range.setStart(text, 1);
+  range.setEnd(text, 3);
+  a.d.getSelection().addRange(range);
+  a.pointer('#two em', 'pointerup');
+  assert.equal(a.target().quote, 'an');
+  a.el('#two em').style.display = 'none';
+  await a.settle();
+  assert.equal(a.target(), null);
+  assert.equal(a.d.getSelection().isCollapsed, true);
+});
+
+test('page • cancelling a drag cannot revive an excluded paragraph', async (t) => {
+  const a = setup(t);
+  a.pointer('#one');
+  a.pointer('#one', 'pointerdown', 1);
+  a.el('#one').dataset.spotcheckIgnore = '';
+  await a.settle();
+  a.pointer('#one', 'pointercancel');
+  a.key('e');
+  assert.equal(a.latest('key'), undefined);
+  assert.equal(a.target(), null);
+});
+
+test('page • moving the current paragraph into an excluded container clears the target', async (t) => {
+  const a = setup(t);
+  a.pointer('#one');
+  const excluded = a.d.createElement('section');
+  excluded.setAttribute('inert', '');
+  a.el('article').append(excluded);
+  excluded.append(a.el('#one'));
+  await a.settle();
+  assert.equal(a.target(), null);
 });

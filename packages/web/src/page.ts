@@ -28,6 +28,7 @@ export function attachPage(
     range: Range | null;
     target: SpotCheckTarget;
     id?: string;
+    heading?: Element;
   }
   interface Pointer {
     node: EventTarget | null;
@@ -53,6 +54,7 @@ export function attachPage(
     wide = false;
   let held = false,
     locked = false,
+    dirty = false,
     moving = false,
     pageKey: string | undefined;
   let marks: Item[] = [],
@@ -161,21 +163,29 @@ export function attachPage(
       return null;
     return clean(box.textContent) ? box : null;
   }
+  function readable(el: Element) {
+    if (!el.isConnected || !inside(el) || el.closest(ignore)) return false;
+    for (let p: Element | null = el; p; p = p.parentElement) {
+      if (invisible(p)) return false;
+    }
+    return true;
+  }
+  function textOf(el?: Element | null) {
+    if (!el) return '';
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return rangeText(range);
+  }
   function quoteFor(el: Element) {
-    const caption = el.querySelector<HTMLElement>('figcaption,caption');
+    const image = el.querySelector<HTMLImageElement>('img[alt]');
     const description =
-      caption?.innerText ||
-      caption?.textContent ||
+      textOf(el.querySelector('figcaption,caption')) ||
       el.getAttribute('alt') ||
-      el.querySelector<HTMLImageElement>('img[alt]')?.alt ||
+      (image && readable(image) && image.alt) ||
       el.getAttribute('aria-label') ||
-      el.querySelector('svg title')?.textContent;
-    return cut(
-      clean(description || (el instanceof HTMLElement && el.innerText) || el.textContent) ||
-        el.id ||
-        el.localName,
-      480
-    );
+      textOf(el.querySelector('svg title'));
+    const quote = clean(description) || textOf(el);
+    return cut(quote || (el.matches(prose) ? '' : el.id || el.localName), 480);
   }
   function path(el: Element | null) {
     const parts = [];
@@ -196,7 +206,7 @@ export function attachPage(
   function find(selector: string) {
     try {
       const el = document.querySelector(selector);
-      return el && inside(el) && el !== host && !el.closest(ignore) ? el : null;
+      return el && el !== host && readable(el) ? el : null;
     } catch {
       return null;
     }
@@ -230,26 +240,29 @@ export function attachPage(
     return (index = { list, numbered, headings });
   }
   function describe(el: Element | null, span?: SpotCheckSpan, range: Range | null = null): Item | null {
-    if (!el?.isConnected || !inside(el)) return null;
+    if (!el || !readable(el)) return null;
     const { numbered, headings } = catalog(),
       info = numbered.get(el);
     const h = info ? info.heading : headings.findLast((node) => node.compareDocumentPosition(el) & 4);
     const target: SpotCheckTarget = {
       label: info?.label || 'Passage',
-      section: cut(clean(h?.textContent), 115),
+      section: cut(textOf(h), 115),
       path: path(el),
       quote: range ? rangeText(range) : quoteFor(el),
     };
     const guide = guideFor(el);
     if (guide && !span?.endPath) target.guide = guide;
     if (span) target.span = span;
-    return target.quote ? { el, target, range } : null;
+    return target.quote ? { el, target, range, heading: h } : null;
   }
 
   // Store character offsets within start and end blocks, independent of
   // formatting spans. Read text without cloning or changing the live page.
   function rangeText(r: Range) {
     const root = r.commonAncestorContainer;
+    // The traversal below skips the common ancestor, including single-node pins.
+    const container = parent(root);
+    if (!container || !readable(container)) return '';
     if (root.nodeType === 3) return clean(r.toString());
     const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     const parts = [];
@@ -298,25 +311,24 @@ export function attachPage(
     }
     return null;
   }
+  // Measure the visible prefix up to this occurrence. The sentence excerpt
+  // may end hundreds of characters before the term, or contain a homonym.
+  function contextFor(container: Element, focus: Range, quote: string) {
+    const range = document.createRange();
+    range.selectNodeContents(container);
+    const text = rangeText(range);
+    if (text.length <= 600) return text;
+    range.setEnd(focus.startContainer, focus.startOffset);
+    const start = rangeText(range).length;
+    return excerpt(text, start, start + quote.length);
+  }
   function readInline(item: Item, el: Element) {
     const range = document.createRange();
     range.selectNodeContents(el);
     const quote = cut(rangeText(range), 480);
     if (!quote) return;
-    let context = item.target.context;
-    if (!context) {
-      // Manual selections and non-prose targets have no sentence context.
-      // Read only nearby visible text and honor author exclusions here too.
-      const container = el.parentElement?.closest('td,th,caption,figcaption,p');
-      range.selectNodeContents(container && item.el.contains(container) ? container : item.el);
-      const text = rangeText(range);
-      if (text.length <= 600) context = text;
-      else {
-        range.setEndBefore(el);
-        const start = rangeText(range).length;
-        context = excerpt(text, start, start + quote.length);
-      }
-    }
+    const near = el.parentElement?.closest('td,th,caption,figcaption,p');
+    const context = contextFor(near && item.el.contains(near) ? near : item.el, range, quote);
     return { el, detail: { quote, context, guide: guideFor(el) } };
   }
   function point(el: Element | null, offset: number, end: boolean): [Text, number] | null {
@@ -394,6 +406,18 @@ export function attachPage(
     if (target.span && !range) return null;
     if ((range ? rangeText(range) : quoteFor(el)) !== target.quote) return null;
     return { el, range, target };
+  }
+  // Reuse the anchor only if its quote still matches. Descriptive fields
+  // belong to the live page, never to the previously saved snapshot.
+  function reread(target: SpotCheckTarget) {
+    const hit = resolve(target);
+    if (!hit) return null;
+    const item = describe(hit.el, target.span, hit.range);
+    if (item?.range && target.sentence) {
+      item.target.sentence = target.sentence;
+      item.target.context = contextFor(hit.el, item.range, item.target.quote);
+    }
+    return item;
   }
   function refreshMarks() {
     marks = [];
@@ -493,7 +517,6 @@ export function attachPage(
     if (!frame && !life.signal.aborted) frame = requestAnimationFrame(paint);
   }
 
-  // Only called in response to the panel's explicit "include text" command.
   function invisible(el: Element) {
     const style = getComputedStyle(el);
     return (
@@ -503,6 +526,7 @@ export function attachPage(
       style.contentVisibility === 'hidden'
     );
   }
+  // Only called in response to the panel's explicit "include text" command.
   function readText() {
     const response = active?.el.closest('[data-message-author-role="assistant"]');
     const article = active?.el.closest('article');
@@ -564,6 +588,7 @@ export function attachPage(
       (!owner || guideFor(owner) === inline?.detail.guide)
     ) return;
     inline = item && owner ? readInline(item, owner) : undefined;
+    dirty = false;
     active = item;
     const target = item?.target || null;
     const key = JSON.stringify([target, inline?.detail]);
@@ -584,6 +609,7 @@ export function attachPage(
       !wide && el.matches(prose) && !el.matches(atomic) ? sentences.at(el, pointer.x, pointer.y) : null;
     if (hit) {
       if (
+        !dirty &&
         el === active?.el &&
         active.target.sentence === hit.index &&
         active.target.span?.start === hit.start &&
@@ -601,7 +627,7 @@ export function attachPage(
         return item;
       }
     }
-    return el === active?.el && !active.range ? active : describe(el);
+    return !dirty && el === active?.el && !active.range ? active : describe(el);
   }
   function follow(fresh = false) {
     if (locked || held || pinned || dragging || visited || pendingClick || !pointer) return;
@@ -669,9 +695,12 @@ export function attachPage(
         if (!clickTalk || locked || msg.moving) dropClick();
         if (msg.moving && !moving) release();
         moving = !!msg.moving;
-        if (old && !locked && !pinned) {
-          visited = false;
-          follow(true);
+        if (old && !locked) {
+          refreshActive();
+          if (!pinned) {
+            visited = false;
+            follow(true);
+          }
         }
         break;
       }
@@ -690,7 +719,7 @@ export function attachPage(
         }
         break;
       case 'jump':
-        visit(resolve(msg.target));
+        visit(reread(msg.target));
         break;
       case 'release':
         release();
@@ -902,6 +931,7 @@ export function attachPage(
     if (held) {
       held = false;
       sendKey('spaceUp', immediate);
+      refreshActive();
       follow(true);
     } else if (immediate && locked) sendKey('spaceUp', true);
   }
@@ -935,7 +965,7 @@ export function attachPage(
     notes = [];
     marks = [];
     lastPositions = lastTarget = '';
-    locked = held = pinned = visited = moving = dragging = false;
+    dirty = locked = held = pinned = visited = moving = dragging = false;
     post({ type: 'hello', url: location.href, title: document.title });
     const current = document.activeElement;
     const existing = !initial || current?.closest?.(controls) ? null : capture();
@@ -943,26 +973,53 @@ export function attachPage(
     choose(existing);
     return true;
   }
-  function changed() {
+  function refreshActive() {
+    if (!dirty || !active || locked || held) return;
+    if (pinned || visited || dragging || !pointer) {
+      const item = reread(active.target);
+      if (!item) clearSelection();
+      choose(item);
+      return;
+    }
+    // A framework may have replaced the node without a pointermove.
+    if (document.elementFromPoint)
+      pointer.node = document.elementFromPoint(pointer.x, pointer.y);
+    choose(underPointer(block(pointer.node)), true);
+  }
+  function stillCurrent(item: Item) {
+    if (!item.el.isConnected) return false;
+    const next = reread(item.target);
+    if (!next || next.el !== item.el) return false;
+    const term = inline && next.el.contains(inline.el) ? readInline(next, inline.el) : undefined;
+    return JSON.stringify([next.target, term?.detail]) === lastTarget;
+  }
+  function changed(records: MutationRecord[]) {
+    if (life.signal.aborted || !window.document) return;
     sentences.reset();
-    if (timer || life.signal.aborted) return;
+    const item = active;
+    if (item) {
+      const affects = (el: Element) =>
+        !el.isConnected || !inside(el) ||
+        records.some(({ target, type, removedNodes }) =>
+          el.contains(target) ||
+          (type === 'attributes' && target.contains(el)) ||
+          Array.from(removedNodes).some((removed) => removed.contains(el))
+        );
+      if (affects(item.el) || (item.heading && affects(item.heading)) ||
+          (item.target.span?.endPath && records.some(({ target }) => item.range?.intersectsNode(target)))) {
+        // Invalidate a live reader immediately, even during a panel lock.
+        // A draft or held microphone keeps its original anchor until unlock.
+        dirty = true;
+        index = null;
+        if (locked && !stillCurrent(item)) post({ type: 'passageChanged' });
+        refreshActive();
+      }
+    }
+    if (timer) return;
     timer = setTimeout(() => {
       timer = 0;
       index = null;
       if (route()) return;
-      if (active && !locked && !held && !dragging) {
-        const restored = resolve(active.target);
-        if (!restored) {
-          pinned = visited = false;
-          choose(active.el.isConnected ? describe(active.el) : null);
-        } else {
-          const target = { ...restored.target };
-          const guide = guideFor(restored.el);
-          if (guide && !target.span?.endPath) target.guide = guide;
-          else delete target.guide;
-          choose({ ...restored, target }, !visited);
-        }
-      }
       refreshMarks();
     }, 200);
   }
@@ -1019,13 +1076,16 @@ export function attachPage(
     if (navigation) navigation.addEventListener('currententrychange', route, { signal: life.signal });
     else poll = setInterval(route, 900);
     mutations = new MutationObserver(changed);
+    const attributeFilter = [
+      'hidden', 'open', 'aria-hidden', 'inert', 'contenteditable', 'role', 'style', 'class',
+      guideAttribute, 'data-spotcheck-ignore', 'data-glance-ignore',
+    ];
     mutations.observe(scopeRoot, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ['hidden', 'open', 'aria-hidden', guideAttribute, 'data-spotcheck-ignore'],
+      subtree: true, childList: true, characterData: true, attributes: true, attributeFilter,
     });
+    // A scoped report can itself be moved or hidden by a surrounding viewer.
+    for (let p = scopeRoot.parentElement; p; p = p.parentElement)
+      mutations.observe(p, { childList: true, attributes: true, attributeFilter });
     if (window.ResizeObserver) {
       resizes = new ResizeObserver(redraw);
       resizes.observe(document.documentElement);

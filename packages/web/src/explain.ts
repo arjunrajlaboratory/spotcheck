@@ -174,6 +174,7 @@ export function openExplanation(
     chat.hidden = manual.hidden = true;
   };
   copy.onclick = async () => {
+    if (!alive) return;
     const text = prompt(question.value.trim() || defaultQuestion);
     manual.hidden = true;
     try {

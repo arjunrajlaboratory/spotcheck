@@ -144,6 +144,7 @@ interface SpotCheckPrefs {
   let downloadState: SpotCheckVoiceStatus | 'checking' = 'checking';
   const rows = new Map<string, HTMLElement>();
   let closeExplanation: (() => void) | undefined;
+  let readingLive = false;
   const hasDialog = () => !!closeExplanation || !!document.querySelector('dialog[open]');
   const busy = () => !!(draft || editing || mode !== 'idle');
   const anchor = () => draft || target;
@@ -496,6 +497,8 @@ interface SpotCheckPrefs {
   $('cancel').onclick = () => cancel();
   function explain(passage: SpotCheckTarget | InlineGuide | null, question?: string) {
     if (!passage || busy() || hasDialog() || moving || !attached) return;
+    // Investigate reads a saved note independently of the current hover.
+    readingLive = question === undefined;
     closeExplanation = openExplanation(passage, {
       guide: passage.guide,
       question,
@@ -979,6 +982,12 @@ interface SpotCheckPrefs {
     switch (msg.type) {
       case 'hello':
         loadReview(msg).catch(() => detach('Could not load the session. Click SpotCheck to retry.'));
+        break;
+      case 'passageChanged':
+        if (readingLive && closeExplanation) {
+          closeExplanation();
+          toast('The passage changed. Press E again for an updated explanation.');
+        }
         break;
       case 'target':
         target = msg.target;

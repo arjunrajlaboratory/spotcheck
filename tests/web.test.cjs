@@ -374,6 +374,138 @@ test('web • Explain follows the exact occurrence while reactions keep the sent
   assert.doesNotMatch(review.toMarkdown(), /Energy per unit time|A probability|Two meanings/);
 });
 
+// Resolve both hits against the current DOM, just as the browser does when it
+// repaints a paragraph without a new pointermove.
+async function hoverTerm(t, lead = 'Compare ') {
+  const a = browser(t);
+  const p = a.find('#one');
+  p.dataset.spotcheckExplanation = 'Paragraph guide.';
+  p.innerHTML = lead + '<dfn data-spotcheck-explanation="Energy per unit time.">power</dfn>' +
+    ' in physics. <span>Draft appendix.</span>';
+  const rect = () => new a.w.DOMRect(10, 110, 65, 22);
+  a.w.Range.prototype.getBoundingClientRect = rect;
+  a.w.Range.prototype.getClientRects = () => [rect()];
+  function measureTerm() {
+    const term = p.querySelector('dfn');
+    term.getBoundingClientRect = rect;
+    term.getClientRects = () => [rect()];
+    return term;
+  }
+  const term = measureTerm();
+  a.d.elementFromPoint = (x, y) => {
+    const r = rect();
+    return x >= r.left && x < r.right && y >= r.top && y < r.bottom ? p.querySelector('dfn') : null;
+  };
+  a.d.caretPositionFromPoint = (x, y) => {
+    const hit = a.d.elementFromPoint(x, y);
+    return hit && { offsetNode: hit.firstChild, offset: 2 };
+  };
+  const review = a.enableReview({ root: a.find('article') });
+  await a.hover('#one dfn');
+  assert.equal(a.panel().querySelector('#quote').textContent, lead + 'power in physics.');
+  return { ...a, p, term, review, measureTerm };
+}
+
+// Include the page adapter's debounced mutation pass.
+const afterMutation = () => new Promise((resolve) => setTimeout(resolve, 270));
+
+test('web • live term drops newly excluded context from Explain, Copy for AI and feedback', async (t) => {
+  const a = await hoverTerm(t);
+  a.p.querySelector('span').dataset.spotcheckIgnore = '';
+  await afterMutation();
+  const { root, copy, close } = openReader(a);
+  copy.click();
+  await a.settle();
+  assert.match(a.copied[0], /Energy per unit time/);
+  assert.doesNotMatch(a.copied[0], /Draft appendix/);
+  assert.doesNotMatch(root.textContent, /Draft appendix/);
+  close.click();
+  a.key('f');
+  assert.equal(a.review.getReview().notes[0].target.quote, 'Compare power in physics.');
+  assert.doesNotMatch(a.review.toMarkdown(), /Draft appendix/);
+});
+
+test('web • live term invalidates an open explanation when context becomes hidden', async (t) => {
+  const a = await hoverTerm(t);
+  const { root, copy } = openReader(a);
+  assert.match(root.textContent, /Draft appendix/);
+  a.p.querySelector('span').hidden = true;
+  await afterMutation();
+  assert.equal(root.querySelector('dialog').isConnected, false);
+  copy.click(); // Even a retained reference to a dismissed dialog cannot export stale text.
+  await a.settle();
+  assert.doesNotMatch(a.copied.join(''), /Draft appendix/);
+  const current = a.panel().querySelector('[data-spotcheck-explanation]')?.shadowRoot;
+  assert.doesNotMatch(current?.textContent ?? '', /Draft appendix/);
+  assert.equal(a.review.getReview().notes.length, 0);
+});
+
+test('web • a cosmetic change keeps the question, but an ignored ancestor closes the reader', async (t) => {
+  const a = await hoverTerm(t);
+  const { root } = openReader(a);
+  const question = root.querySelector('textarea');
+  question.value = 'Which units?';
+  a.p.classList.add('highlight');
+  a.find('#two').textContent = 'Unrelated edit.';
+  await a.settle();
+  assert.equal(question.isConnected, true);
+  assert.equal(question.value, 'Which units?');
+  a.d.body.dataset.spotcheckIgnore = '';
+  await a.settle();
+  assert.equal(question.isConnected, false);
+  assert.doesNotMatch(a.panel().querySelector('#quote').textContent, /power/);
+});
+
+test('web • live term cannot fall back to a newly excluded paragraph', async (t) => {
+  const a = await hoverTerm(t);
+  a.p.dataset.spotcheckIgnore = '';
+  a.p.textContent = 'Private replacement.';
+  await afterMutation();
+  a.key('e');
+  assert.equal(a.panel().querySelector('[data-spotcheck-explanation]'), null);
+  assert.doesNotMatch(a.panel().querySelector('#quote').textContent, /Private replacement|power/);
+  a.key('f');
+  assert.equal(a.review.getReview().notes.length, 0);
+  await a.hover('#two');
+  assert.equal(openReader(a).root.querySelector('blockquote').textContent, 'A second observation.');
+});
+
+test('web • live term follows a replacement node under a stationary pointer', async (t) => {
+  const a = await hoverTerm(t);
+  const next = a.term.cloneNode(true);
+  next.dataset.spotcheckExplanation = 'Work per second.';
+  a.term.replaceWith(next);
+  a.measureTerm();
+  await afterMutation();
+  const { root, copy, close } = openReader(a);
+  assert.equal(root.querySelector('blockquote').textContent, 'power');
+  assert.equal(root.querySelector('.reply p').textContent, 'Work per second.');
+  copy.click();
+  await a.settle();
+  assert.match(a.copied[0], /Work per second/);
+  assert.doesNotMatch(a.copied[0], /Energy per unit time|Paragraph guide/);
+  close.click();
+  a.key('f');
+  assert.equal(a.review.getReview().notes[0].target.quote, 'Compare power in physics.');
+});
+
+test('web • live term centers a long sentence on the correct repeated occurrence', async (t) => {
+  const lead = 'Compare power in statistics ' + 'with many other measures '.repeat(40) + 'and ';
+  const a = await hoverTerm(t, lead);
+  const { root, copy, close } = openReader(a);
+  const context = root.querySelector('details p').textContent;
+  assert.ok(context.length <= 600);
+  assert.match(context, /and power in physics/);
+  assert.doesNotMatch(context, /power in statistics/);
+  copy.click();
+  await a.settle();
+  assert.match(a.copied[0], /and power in physics/);
+  assert.doesNotMatch(a.copied[0], /power in statistics/);
+  close.click();
+  a.key('f');
+  assert.equal(a.review.getReview().notes[0].target.quote, lead + 'power in physics.');
+});
+
 test('explanation • on-device dialogue is scoped to one passage and can recover after a failed follow-up', async (t) => {
   const a = browser(t);
   let opened = 0,

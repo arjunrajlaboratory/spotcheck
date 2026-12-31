@@ -10,6 +10,7 @@ export interface InlineGuide {
 }
 export type PageMessage =
   | { type: 'hello'; title: string; url: string }
+  | { type: 'passageChanged' }
   | { type: 'target'; target: SpotCheckTarget | null; inline?: InlineGuide }
   | { type: 'positions'; tops: Record<string, number>; height: number }
   | { type: 'key'; key: CommandKey; target: SpotCheckTarget | null; immediate?: boolean }

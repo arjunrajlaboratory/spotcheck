@@ -1021,6 +1021,70 @@ test('integrated • E switches between adjacent terms and the sentence without 
   assert.doesNotMatch(a.records[0], /middle value|arithmetic average|Compare both summaries/);
 });
 
+test('integrated • a pinned term refreshes its definition after Explain closes', async (t) => {
+  const a = await setup(t);
+  const d = a.page.document;
+  d.querySelector('#one').innerHTML =
+    'Compare <dfn data-spotcheck-explanation="Original definition.">pooled median</dfn>.';
+  const term = d.querySelector('dfn');
+  const pointer = (type) =>
+    term.dispatchEvent(new a.page.MouseEvent(type, { bubbles: true, clientX: 77, clientY: 165 }));
+  pointer('pointerdown');
+  const range = d.createRange();
+  range.setStart(term.firstChild, 7);
+  range.setEnd(term.firstChild, 13);
+  d.getSelection().addRange(range);
+  pointer('pointerup');
+  await wait(() => a.$('quote').textContent === 'median', 'selection did not pin');
+  a.key('e');
+  await wait(() => explanation(a), 'E did not open the pinned term');
+  assert.equal(explanation(a).querySelector('.reply p').textContent, 'Original definition.');
+  a.hover('#two');
+  term.dataset.spotcheckExplanation = 'Revised definition.';
+  await sleep(270); // Let the page mutation settle while the explanation locks the target.
+  explanation(a)?.close();
+  await sleep(0); // Flush the panel unlock and any refreshed target through the Chrome port.
+  a.$('explain').click();
+  await wait(() => explanation(a), 'could not reopen the pinned term');
+  assert.equal(explanation(a).querySelector('.reply p').textContent, 'Revised definition.');
+  assert.equal(explanation(a).querySelector('blockquote').textContent, 'pooled median');
+  explanation(a).close();
+  await sleep(0);
+  assert.equal(a.$('quote').textContent, 'median');
+  assert.equal(a.$('release').hidden, false);
+  a.key('f');
+  await wait(() => savedNotes(a).length === 1, 'F did not use the pin');
+  const [note] = savedNotes(a);
+  assert.equal(note.target.quote, 'median');
+  assert.deepEqual(note.target.span, { start: 15, end: 21 });
+});
+
+test('integrated • Copy for AI excludes newly ignored context under a stationary pointer', async (t) => {
+  const a = await setup(t);
+  const d = a.page.document;
+  d.querySelector('#one').innerHTML =
+    'Compare the <dfn data-spotcheck-explanation="The middle value.">median</dfn>. ' +
+    '<span>Private draft.</span> Public comparison.';
+  const term = d.querySelector('dfn');
+  d.caretPositionFromPoint = () => ({ offsetNode: term.firstChild, offset: 2 });
+  d.elementFromPoint = () => term;
+  a.hover('dfn');
+  await wait(() => a.$('quote').textContent === 'Compare the median.', 'missing sentence target');
+  d.querySelector('#one span').setAttribute('data-spotcheck-ignore', '');
+  await sleep(270);
+  panelKey(a, 'e');
+  await wait(() => explanation(a), 'panel E did not open the updated term');
+  const modal = explanation(a);
+  const copy = [...modal.querySelectorAll('button')].find((el) => el.textContent === 'Copy for AI');
+  copy.click();
+  await wait(() => a.records.length === 1, 'term prompt did not reach the clipboard');
+  assert.doesNotMatch(a.records[0], /Private draft/);
+  assert.match(a.records[0], /The middle value/);
+  assert.match(a.records[0], /Public comparison/);
+  assert.doesNotMatch(modal.textContent, /Private draft/);
+  assert.deepEqual(savedNotes(a), []);
+});
+
 test('panel • Investigate uses the flagged passage even after hover moves elsewhere', async (t) => {
   const a = await setup(t),
     $ = a.$;
@@ -1040,6 +1104,9 @@ test('panel • Investigate uses the flagged passage even after hover moves else
   const modal = explanation(a);
   assert.equal(modal.querySelector('blockquote').textContent, 'This result needs evidence.');
   assert.match(modal.querySelector('textarea').value, /wrong/i);
+  a.page.document.querySelector('#two').textContent = 'An unrelated edit.';
+  await sleep(30);
+  assert.equal(explanation(a), modal);
   assert.equal(a.records.length, 0);
   const copy = [...modal.querySelectorAll('button')].find((el) => el.textContent === 'Copy for AI');
   copy.click();

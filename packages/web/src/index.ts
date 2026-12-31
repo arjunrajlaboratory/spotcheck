@@ -399,6 +399,12 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
         }
         break;
       }
+      case 'passageChanged':
+        if (closeExplanation) {
+          closeExplanation();
+          say('The passage changed. Press E again for an updated explanation.');
+        }
+        break;
       case 'target':
         target = msg.target;
         inline = msg.inline;

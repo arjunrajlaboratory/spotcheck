@@ -72,6 +72,15 @@ Choose **Terms** in the example. Close each explanation before trying the next. 
 3. Drag over just **increase**, move elsewhere and choose **Explain**. Expect the relative increase guide. Release the pin and drag across both terms in that first sentence. Expect the paragraph guide. Repeat at 150% zoom with a term split across lines.
 4. Release the selection. Over **percentage points**, press **F**. The card and Markdown should quote the whole first sentence and omit all guide text. Delete this temporary card.
 
+### Change the page during review
+
+Use a local copy of **Terms**. Schedule edits with a two-second delay in DevTools so the pointer can stay on the report. Restore the copy between cases.
+
+1. Mark a neighboring sentence with `data-spotcheck-ignore`. Check both the expanded context and **Copy for AI**. Repeat with Explain open. It should close when the text becomes unavailable. Mark the entire paragraph ignored and confirm **E** and **F** cannot use it.
+2. Select part of **relative increase**. Open Explain and edit its `data-spotcheck-explanation` attribute. Reopen Explain and check the revised definition. **F** should still quote exactly the selected words.
+3. With the pointer stationary, replace the term with a clone that has a new explanation. Press **E** without moving. Expect the new definition.
+4. Put the same word twice in a single sentence longer than 600 characters. Give the two occurrences different meanings. Check that the second explanation and its copied context include the words surrounding the second occurrence.
+
 ## 3. Try to break it
 
 Run these cases on a fresh copy. Unless specified, repeat in both embedded and extension modes. Save a clean export before each navigation, reload or permission change.

@@ -33,6 +33,8 @@ Add `data-spotcheck-explanation` before embedding the reviewer. Use a paragraph 
 
 Point at a term and press **E** to see its guide and quote. The innermost explanation takes priority, so you can also wrap a whole sentence in a guided `span` and nest terms inside. Point elsewhere in the paragraph for the general guide. A pinned selection inside one term uses that term’s guide. Selecting across both terms in this example uses the paragraph guide. **F**, typed comments and dictation keep the usual review target.
 
+SpotCheck rereads a changed passage before continuing review. An open explanation closes if its source changes. Reopen it with **E**. Selections survive a definition change if the quoted words still match. Excluding text affects live review and leaves previously saved comments intact.
+
 Use plain text, escape HTML attribute values once and keep each explanation within 2,400 UTF-16 code units. Anyone with the HTML can read the guides. Leave private author notes out. Rebuild existing review copies from their original source to pick up the new behavior.
 
 [Setup and testing](https://github.com/arjunrajlaboratory/spotcheck)
