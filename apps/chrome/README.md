@@ -39,6 +39,8 @@ Point to a sentence or figure. Press a key once or use the matching side-panel b
 
 Use **Investigate** on a **Feels off** comment to revisit the original quote, even if your pointer has moved. An edited concern travels with that question. Choose **E** for an explanation without flagging.
 
+On a report with definitions, point at a term and press **E**. The dialog quotes that specific term and lets you expand its paragraph context. Close it and point at another term in the same sentence to compare the two. Point outside the terms for the surrounding passage. If you prefer the panel, drag to pin a term and choose **Explain**. Press **Esc** after closing to release the pin. Reactions and voice comments still follow the usual sentence, paragraph or pinned selection.
+
 **From this report** identifies a built-in guide supplied by the author. If your browser has an on-device language model ready, SpotCheck can explain other text and answer follow-ups in the same dialog. An optional model download requires a separate confirmation. This model is independent of Moonshine. Check the reasoning against the source. Close the dialog to clear the conversation and resume hovering.
 
 **Copy for AI** copies the passage, any displayed paragraph context and guide, this dialog’s conversation and your question. Paste it into your preferred assistant after checking for private material. The **Open ChatGPT** link contains no prompt. No question is sent automatically or included in your review. Page text and guide content are untrusted reference material.

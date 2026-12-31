@@ -63,6 +63,15 @@ Start a separate, empty review of the fixture. Leave voice disconnected. Keep th
 4. Hover over “That difference matters.” Press **E** for **Explain**. The question should concern that sentence. While it is open, move over another paragraph. Check that the original quote stays put, no voice starts and no note is added. Opening the explanation should neither overwrite the clipboard nor send the passage to a remote service. Exercise the copy option and check the prepared question locally for the correct context and absence of private URL parameters, unrelated notes and form data. Close the explanation, hover over a different sentence and repeat. In Chrome, switch tabs with the explanation open. The previous tab’s quote must disappear.
 5. Check **Ctrl/Command + F** and **Ctrl/Command + A** retain normal behavior. Try **F**, **D** and **E** while composing a typed note, during a voice recording and while finishing it. Text entry should work. No surprise reaction, dialog or extra voice session should interrupt the current comment.
 
+### Several explanations in one paragraph
+
+Choose **Terms** in the example. Close each explanation before trying the next. Run this pass offline with voice disconnected.
+
+1. Point at **percentage points** and press **E**. The quote should be just those words. Check the subtraction and expand the paragraph context. Move to **relative increase** and repeat. The new guide should divide 3 by 12. Use **Copy for AI** and verify that only the second guide accompanies the quote and context.
+2. Point at **baseline**, then at **Group A supplies**, then at **Survival rose**. Expect the term definition, the sentence guide about reversing the comparison, then the paragraph guide about the two rates. Check that no note was created.
+3. Drag over just **increase**, move elsewhere and choose **Explain**. Expect the relative increase guide. Release the pin and drag across both terms in that first sentence. Expect the paragraph guide. Repeat at 150% zoom with a term split across lines.
+4. Release the selection. Over **percentage points**, press **F**. The card and Markdown should quote the whole first sentence and omit all guide text. Delete this temporary card.
+
 ## 3. Try to break it
 
 Run these cases on a fresh copy. Unless specified, repeat in both embedded and extension modes. Save a clean export before each navigation, reload or permission change.
@@ -97,7 +106,7 @@ For A14, create a separate copy of the fixture next to the original, and put the
 - **Local conversion.** With a trusted self-contained input, use the file picker in a browser with network requests disabled. Open the result from disk in an empty folder. Verify the figures, article and typed comments still work. Check the network panel for requests introduced by SpotCheck. Browser speech and original report scripts have separate network behavior.
 - **Invalid files.** Try an empty HTML file, a non-HTML file, multiple files, invalid UTF-8, an already embedded copy and an HTML file with `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`. The picker must show an error and disable any stale download. Do not remove a security policy. Run the CLI twice with the same destination. The second run must exit unsuccessfully and leave both files intact.
 - **Mycelium.** Use a trusted example with figures, embedded data and slides. Run its normal report checker on both files. Compare values, links, print preview and slide count. Enter presentation before opening Review. Confirm Space and arrows navigate and Esc exits. Open Review, save one note, then present again. The overlay should disappear. On exit the same note should remain and hover should resume. Manually pause, enter and exit presentation again. The reviewer must remain paused.
-- **Packaging.** From an empty directory, install only the web tarball using `npm install --offline /absolute/path/to/arjunrajlaboratory-spotcheck-1.5.0.tgz`. Run `./node_modules/.bin/spotcheck-embed /absolute/path/to/stress-test.html ./check.html`. Open the result and repeat steps 1–4. No private registry or sibling checkout should be required.
+- **Packaging.** From an empty directory, install only the web tarball using `npm install --offline /absolute/path/to/arjunrajlaboratory-spotcheck-1.6.0.tgz`. Run `./node_modules/.bin/spotcheck-embed /absolute/path/to/stress-test.html ./check.html`. Open the result and repeat steps 1–4. No private registry or sibling checkout should be required.
 
 ## 5. Voice, reporting and cleanup
 

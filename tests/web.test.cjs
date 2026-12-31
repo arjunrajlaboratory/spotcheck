@@ -329,6 +329,51 @@ function openReader(a) {
     close: root.querySelector('header button'),
   };
 }
+test('web • Explain follows the exact occurrence while reactions keep the sentence', async (t) => {
+  const a = browser(t);
+  const p = a.find('#one');
+  p.dataset.spotcheckExplanation = 'Two meanings of the same word.';
+  p.innerHTML =
+    'Compare <span data-spotcheck-explanation="A probability &lt;b&gt;only&lt;/b&gt;."><em>power</em></span>' +
+    ' in statistics with <dfn data-spotcheck-explanation="Energy per unit time.">power</dfn> in physics.';
+  const rect = () => new a.w.DOMRect(10, 110, 360, 22);
+  for (const el of p.querySelectorAll('*')) {
+    el.getBoundingClientRect = rect;
+    el.getClientRects = () => [rect()];
+  }
+  a.w.Range.prototype.getBoundingClientRect = rect;
+  a.w.Range.prototype.getClientRects = () => [rect()];
+  let hit = p.querySelector('em').firstChild;
+  a.d.caretPositionFromPoint = () => ({ offsetNode: hit, offset: 2 });
+  const review = a.enableReview({ root: a.find('article') });
+  await a.hover('em');
+  const first = openReader(a);
+  assert.equal(first.root.querySelector('blockquote').textContent, 'power');
+  assert.equal(first.root.querySelector('.reply p').textContent, 'A probability <b>only</b>.');
+  assert.equal(first.root.querySelector('.reply b'), null);
+  first.copy.click();
+  await a.settle();
+  assert.match(a.copied[0], /Compare power in statistics with power in physics/);
+  assert.match(a.copied[0], /A probability/);
+  assert.doesNotMatch(a.copied[0], /Energy per unit time|Two meanings|Private sidebar/);
+  first.close.click();
+
+  hit = p.querySelector('dfn').firstChild;
+  await a.hover('dfn');
+  a.panel().querySelector('#explain').click();
+  const second = a.panel().querySelector('[data-spotcheck-explanation]').shadowRoot;
+  assert.equal(second.querySelector('blockquote').textContent, 'power');
+  assert.equal(second.querySelector('.reply p').textContent, 'Energy per unit time.');
+  second.querySelector('header button').click();
+  assert.equal(review.getReview().notes.length, 0);
+  a.key('f');
+  const [note] = review.getReview().notes;
+  assert.equal(note.reaction, 'f');
+  assert.equal(note.target.quote, p.textContent);
+  assert.doesNotMatch(JSON.stringify(note), /Energy per unit time|A probability/);
+  assert.doesNotMatch(review.toMarkdown(), /Energy per unit time|A probability|Two meanings/);
+});
+
 test('explanation • on-device dialogue is scoped to one passage and can recover after a failed follow-up', async (t) => {
   const a = browser(t);
   let opened = 0,

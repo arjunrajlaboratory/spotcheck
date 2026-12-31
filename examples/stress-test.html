@@ -53,6 +53,10 @@
     figcaption { font: 600 14px/1.6 var(--ui); color: var(--muted); margin-top: 8px }
     .help, output, footer { display: block; font-size: 14px; color: var(--muted); line-height: 1.55 }
     .help { margin: 12px 0 }
+    #terms { padding: 14px 18px; border-left: 3px solid var(--accent); background: #eaf3ed; border-radius: 0 9px 9px 0 }
+    #terms p { margin: 6px 0 0 }
+    #terms dfn { font-style: normal; text-decoration: underline dotted var(--accent); text-underline-offset: .2em }
+    #terms kbd { font: 600 13px var(--ui); color: var(--accent); border: 1px solid #9eb9af; background: white; border-radius: 4px; padding: 1px 5px }
     .sample { padding: 12px 20px; border-left: 3px solid #cc9452; background: #fcf2df; border-radius: 0 9px 9px 0 }
     code { font: 15px/1.65 ui-monospace, monospace }
     button, input, select, textarea, #editor { font: 16px/1.45 var(--ui); border: 1px solid #a5beb4; border-radius: 8px; padding: 9px 12px; color: var(--ink); background: white }
@@ -90,6 +94,7 @@
       <p class="summary">Try a sentence, an exact selection and a figure. Each section tests a different way that a review can lose its place. All examples and numbers are fictional.</p>
       <nav aria-label="Jump to test" data-spotcheck-ignore>
         <a href="#passages">Sentences</a>
+        <a href="#terms">Terms</a>
         <a href="#survival">Figure</a>
         <a href="#content">Quoted text</a>
         <a href="#controls">Controls</a>
@@ -101,6 +106,10 @@
         <h2 data-step="01">Sentence boundaries</h2>
         <p id="study" data-spotcheck-explanation="Figure 2 shows 12 of 20 in group A and 15 of 20 in group B. That is 60% versus 75%, a difference of 15 percentage points. Relative to group A, it is a 25% increase. Neither calculation produces 3.14%."><a href="#survival">Fig. 2</a> shows a 3.14% increase. The <strong>estimate</strong> needs a <em>second check</em>. Would the result change if we counted every observation?</p>
         <p id="context" data-spotcheck-explanation="Imagine 8 trays beside the window and 2 by the door. Counting only 8 the first time and all 10 the second time looks like 25% growth, even though nothing changed. Compare the same trays on both visits.">At the first visit, the observer recorded only the trays beside the window. At the second visit, the observer crossed the room and counted the trays by the door as well. That difference matters. A larger count could reflect a change in which trays were included, even if every tray had stayed exactly the same. We should compare the two lists before interpreting the increase. The report currently describes both visits as complete.</p>
+        <div id="terms" class="anchor">
+          <span class="help" data-spotcheck-ignore>Point at each underlined term and press <kbd>E</kbd>. Why do 15 and 25 both make sense?</span>
+          <p id="comparison" data-spotcheck-explanation="The survival rate rose from 60% to 75%. The same gain looks different depending on whether you measure the gap between the rates or compare that gap with the starting rate.">Survival rose by 15 <dfn data-spotcheck-explanation="Subtract the two rates. Going from 60% to 75% adds 15 percentage points. In groups of 100, that would mean 15 extra survivors.">percentage points</dfn>, a <dfn data-spotcheck-explanation="Compare the gain with what you started with. Group B has 3 extra survivors for every 12 in group A. Three divided by twelve is one quarter, or 25%.">relative increase</dfn> of 25%. <span data-spotcheck-explanation="We’re measuring the change from A to B. Going the other way, losing 3 out of 15 would be a 20% decrease.">Group A supplies the <dfn data-spotcheck-explanation="The baseline is the reference value you compare against. Here it is group A’s survival rate of 12 out of 20, or 60%.">baseline</dfn>.</span></p>
+        </div>
         <div data-spotcheck-ignore class="help">Leave different comments on the identical passages below and check where each one takes you.</div>
         <div class="twins">
           <div><span class="tag" data-spotcheck-ignore>Record A</span><p id="repeat-a">The sample was counted twice.</p></div>

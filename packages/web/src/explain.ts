@@ -49,8 +49,15 @@ main button{flex:1}
 @media(max-width:330px){section{padding:12px}main>*{flex:1}button,a{justify-content:center;padding:7px}}
 `;
 
+export function explainLabel(quote: string) {
+  return 'Explain “' + (quote.length > 42 ? Array.from(quote).slice(0, 40).join('').trimEnd() + '…' : quote) + '”';
+}
+
 /** This view never saves a review comment or uploads a passage. */
-export function openExplanation(target: SpotCheckTarget, options: ExplainOptions = {}): () => void {
+export function openExplanation(
+  target: Pick<SpotCheckTarget, 'quote' | 'context'>,
+  options: ExplainOptions = {}
+): () => void {
   const wrap = document.createElement('div');
   wrap.dataset.spotcheckExplanation = '';
   wrap.dataset.spotcheckIgnore = '';

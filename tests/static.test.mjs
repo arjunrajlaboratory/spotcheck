@@ -181,6 +181,15 @@ test('static • a pinned phrase in a local report supports one-tap reactions an
   panel.querySelector('#explain').click();
   const host = panel.querySelector('[data-spotcheck-explanation]');
   assert.match(host.shadowRoot.textContent, /This explanation ships in the HTML/);
+  host.shadowRoot.querySelector('header button').click();
+  const term = d.querySelector('#target em');
+  term.dataset.spotcheckExplanation = 'An offline term definition.';
+  await new Promise((done) => setTimeout(done, 270));
+  panel.querySelector('#explain').click();
+  const modal = panel.querySelector('[data-spotcheck-explanation]').shadowRoot;
+  assert.equal(modal.querySelector('blockquote').textContent, 'short');
+  assert.equal(modal.querySelector('.reply p').textContent, 'An offline term definition.');
+  assert.doesNotMatch(modal.textContent, /This explanation ships in the HTML/);
   d.body.classList.add('presenting');
   await wait();
   assert.equal(panel.querySelector('[data-spotcheck-explanation]'), null);

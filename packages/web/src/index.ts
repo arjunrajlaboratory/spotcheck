@@ -13,9 +13,9 @@ import {
   type SpotCheckTarget,
 } from '@arjunrajlaboratory/spotcheck-core';
 import { SpeechController } from '@arjunrajlaboratory/spotcheck-voice';
-import { attachPage, type PageAdapter, type PageMessage } from './page.js';
+import { attachPage, type InlineGuide, type PageAdapter, type PageMessage } from './page.js';
 import { mountPanel } from './panel.js';
-import { openExplanation } from './explain.js';
+import { explainLabel, openExplanation } from './explain.js';
 
 export type {
   ReactionKey,
@@ -77,6 +77,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
   const speech = new SpeechController();
   const life = new AbortController();
   let page: PageAdapter | undefined,
+    inline: InlineGuide | undefined,
     target: SpotCheckTarget | null = null,
     draft: SpotCheckTarget | null = null;
   let editing: string | undefined,
@@ -140,6 +141,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     ui.dictate.classList.toggle('live', live);
     ui.quick.hidden = ui.explain.hidden = !!draft || live || !ui.config.hidden;
     ui.explain.disabled = !active;
+    ui.explain.title = inline ? explainLabel(inline.quote) : 'Explain without adding a comment';
     for (const button of buttons) button.disabled = !active;
     const n = doc.notes.length;
     ui.download.disabled = ui.copy.disabled = !n || live;
@@ -159,6 +161,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
                 : speech.ready && clickTalk
                   ? 'Click to talk or hold Space · Shift + Space for the paragraph'
                   : 'Hold Space to talk · N to type · Shift + Space for the paragraph';
+    if (inline && !ui.explain.hidden) ui.hint.textContent = 'E · ' + ui.explain.title;
     page?.send({
       type: 'state',
       locked: locked(),
@@ -244,8 +247,9 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
   }
   function explain() {
     if (locked() || paused || !target) return;
-    closeExplanation = openExplanation(target, {
-      guide: target.guide,
+    const passage = inline ?? target;
+    closeExplanation = openExplanation(passage, {
+      guide: passage.guide,
       host: ui.shadow,
       onClose() {
         closeExplanation = undefined;
@@ -378,6 +382,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
           disconnect();
           reset();
           target = null;
+          inline = undefined;
           say();
         }
         if (!documents.has(url.href))
@@ -396,6 +401,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
       }
       case 'target':
         target = msg.target;
+        inline = msg.inline;
         render();
         break;
       case 'key':
@@ -452,6 +458,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     page?.destroy();
     page = undefined;
     target = null;
+    inline = undefined;
     render();
   }
   function resume() {

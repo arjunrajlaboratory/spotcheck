@@ -9,8 +9,8 @@ import {
   type SpotCheckVoiceMode,
   type SpotCheckVoiceStatus,
 } from '@arjunrajlaboratory/spotcheck-voice';
-import type { CommandKey, PageMessage, PanelMessage } from '@arjunrajlaboratory/spotcheck/page';
-import { openExplanation } from '../../../packages/web/src/explain.js';
+import type { CommandKey, InlineGuide, PageMessage, PanelMessage } from '@arjunrajlaboratory/spotcheck/page';
+import { explainLabel, openExplanation } from '../../../packages/web/src/explain.js';
 import { MoonshineController } from './moonshine';
 type Engine = SpotCheckVoiceMode | 'moonshine';
 interface SpotCheckPrefs {
@@ -56,7 +56,7 @@ interface SpotCheckPrefs {
       | 'scroll'
       | 'empty'
       | 'intro'
-      | 'explain'
+      | 'instructions'
       | 'tips'
       | 'composer'
       | 'target'
@@ -123,6 +123,7 @@ interface SpotCheckPrefs {
   let review: SpotCheckDocument = { title: '', notes: [] },
     storeKey = '';
   let target: SpotCheckTarget | null = null,
+    inline: InlineGuide | undefined,
     draft: SpotCheckTarget | null = null;
   let editing: string | null = null,
     moving: string | null = null,
@@ -390,7 +391,7 @@ interface SpotCheckPrefs {
       : rows.size
         ? 'No comments here'
         : 'Point to a passage';
-    $('explain').textContent = !attached
+    $('instructions').textContent = !attached
       ? 'Click SpotCheck in the toolbar on a normal webpage to turn on review.'
       : rows.size
         ? 'Scroll to a marked passage or choose Show all.'
@@ -442,6 +443,7 @@ interface SpotCheckPrefs {
     $('quick').hidden = writing || !!moving;
     $('explain').hidden = writing || !!moving;
     $('explain').disabled = !t;
+    $('explain').title = inline ? explainLabel(inline.quote) : 'Explain without adding a comment';
     for (const b of quickButtons) b.disabled = !t;
     $('hint').classList.toggle('hot', speaking);
     $('capture').hidden = speech !== moonshine || !speaking || !speech.input?.enabled;
@@ -474,6 +476,7 @@ interface SpotCheckPrefs {
                           ? 'On device'
                           : 'Chrome') + ' · Hold Space to speak'
                     : '';
+    if (inline && !$('explain').hidden) $('hint').textContent = 'E · ' + $('explain').title;
     state();
     schedule();
   }
@@ -491,7 +494,7 @@ interface SpotCheckPrefs {
   $('next').onclick = () => send({ type: 'step', delta: 1 });
   $('save').onclick = saveDraft;
   $('cancel').onclick = () => cancel();
-  function explain(passage: SpotCheckTarget | null, question?: string) {
+  function explain(passage: SpotCheckTarget | InlineGuide | null, question?: string) {
     if (!passage || busy() || hasDialog() || moving || !attached) return;
     closeExplanation = openExplanation(passage, {
       guide: passage.guide,
@@ -503,7 +506,7 @@ interface SpotCheckPrefs {
     });
     state();
   }
-  $('explain').onclick = () => explain(target);
+  $('explain').onclick = () => explain(inline ?? target);
   for (const b of quickButtons) {
     const name = b.dataset.key;
     if (R.isReactionKey(name)) b.onclick = () => key(name, 'panel');
@@ -793,7 +796,7 @@ interface SpotCheckPrefs {
       window.focus();
       input.focus();
     }
-    if (keyName === 'e') explain(target);
+    if (keyName === 'e') explain(inline ?? target);
     if (R.isReactionKey(keyName)) commit(R.reactions[keyName].text, target, keyName);
   }
   let paragraphKey = false;
@@ -929,6 +932,7 @@ interface SpotCheckPrefs {
     clearTimeout(guard);
     reset();
     target = focusId = null;
+    inline = undefined;
     for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close();
   }
   function detach(reason = '') {
@@ -978,6 +982,7 @@ interface SpotCheckPrefs {
         break;
       case 'target':
         target = msg.target;
+        inline = msg.inline;
         if (focusId) {
           const hit = review.notes.find((n) => n.id === focusId);
           if (

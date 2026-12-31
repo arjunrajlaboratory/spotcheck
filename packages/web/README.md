@@ -19,12 +19,20 @@ Point to a sentence or figure, tap a passage on a touchscreen, or drag to select
 
 **E** or **Explain** opens a reading aid for the passage. Closing it clears its thread and resumes review. It adds no comment. Where the browser provides an on-device model, you can ask follow-up questions locally. Otherwise **Copy for AI** prepares the passage, available context and question for you to paste into an assistant. Check the copied text before sharing sensitive material.
 
-Report authors can include an immediate plain-text explanation that also works offline. Add the attribute to the paragraph or figure before embedding the reviewer.
+## Write offline explanations
+
+Add `data-spotcheck-explanation` before embedding the reviewer. Use a paragraph or figure for the general explanation, then mark specific occurrences of terms with `span`, `dfn` or `abbr`. Two terms in the same sentence can have independent definitions.
 
 ```html
-<p data-spotcheck-explanation="The reduction is 4 minutes out of the original 12, or one third.">
-  Review time fell from 12 minutes to 8.
+<p data-spotcheck-explanation="Both numbers describe a rise in survival from 60% to 75%.">
+  Survival rose by 15
+  <span data-spotcheck-explanation="Subtract the two rates. 75 minus 60 gives 15.">percentage points</span>,
+  a <span data-spotcheck-explanation="Divide the 15-point gain by the starting rate of 60%.">relative increase</span> of 25%.
 </p>
 ```
+
+Point at a term and press **E** to see its guide and quote. The innermost explanation takes priority, so you can also wrap a whole sentence in a guided `span` and nest terms inside. Point elsewhere in the paragraph for the general guide. A pinned selection inside one term uses that term’s guide. Selecting across both terms in this example uses the paragraph guide. **F**, typed comments and dictation keep the usual review target.
+
+Use plain text, escape HTML attribute values once and keep each explanation within 2,400 UTF-16 code units. Anyone with the HTML can read the guides. Leave private author notes out. Rebuild existing review copies from their original source to pick up the new behavior.
 
 [Setup and testing](https://github.com/arjunrajlaboratory/spotcheck)

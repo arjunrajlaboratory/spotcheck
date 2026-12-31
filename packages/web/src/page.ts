@@ -1,8 +1,8 @@
 import type { SpotCheckSpan, SpotCheckTarget, SpotCheckNote } from '@arjunrajlaboratory/spotcheck-core';
 import { createSentenceDetector } from './sentences.js';
-import { isReactionKey } from '@arjunrajlaboratory/spotcheck-core';
-import type { CommandKey, PanelMessage, PageMessage } from './messages.js';
-export type { CommandKey, PanelMessage, PageMessage } from './messages.js';
+import { excerpt, isReactionKey } from '@arjunrajlaboratory/spotcheck-core';
+import type { CommandKey, InlineGuide, PanelMessage, PageMessage } from './messages.js';
+export type { CommandKey, InlineGuide, PanelMessage, PageMessage } from './messages.js';
 
 export interface PageAdapter {
   send(message: PanelMessage): void;
@@ -45,6 +45,7 @@ export function attachPage(
     poll = 0,
     frame = 0;
   let active: Item | null = null,
+    inline: { el: Element; detail: InlineGuide } | undefined,
     pointer: Pointer | null = null;
   let pinned = false,
     visited = false,
@@ -88,7 +89,13 @@ export function attachPage(
       .some((n) => n instanceof Element && n.matches('[data-spotcheck-panel],[data-glance-panel]'));
 
   const clean = (text?: string | null) => (text || '').replace(/\s+/g, ' ').trim();
-  const cut = (text: string, n: number) => (text.length > n ? text.slice(0, n - 1).trim() + '…' : text);
+  const cut = (text: string, n: number) => {
+    if (text.length <= n) return text;
+    const end = /[\uD800-\uDBFF]/.test(text[n - 2]) ? n - 2 : n - 1;
+    return text.slice(0, end).trim() + '…';
+  };
+  const guideAttribute = 'data-spotcheck-explanation';
+  const guideFor = (el: Element) => cut(el.getAttribute(guideAttribute)?.trim() || '', 2400);
   const controls =
     'a[href],button,input,textarea,select,option,summary,form,audio,video,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="searchbox"],[role="button"],[role="combobox"],[role="slider"],[role="menuitem"],[role="link"],[role="switch"],[role="checkbox"],[role="application"]';
   const ignore =
@@ -233,8 +240,8 @@ export function attachPage(
       path: path(el),
       quote: range ? rangeText(range) : quoteFor(el),
     };
-    const guide = el.getAttribute('data-spotcheck-explanation')?.trim();
-    if (guide && !span?.endPath) target.guide = cut(guide, 2400);
+    const guide = guideFor(el);
+    if (guide && !span?.endPath) target.guide = guide;
     if (span) target.span = span;
     return target.quote ? { el, target, range } : null;
   }
@@ -277,6 +284,40 @@ export function attachPage(
       );
     }
     return clean(parts.join(''));
+  }
+  // A term is a second, read-only focus within the ordinary comment anchor.
+  // Use DOM ancestry so two occurrences of a word can mean different things.
+  function inlineOwner(item: Item | null, hover: boolean) {
+    if (!item || item.target.span?.endPath) return null;
+    const selection = item.target.sentence ? null : item.range;
+    const hit = hover && !wide ? pointer?.node : null;
+    let el = parent(selection?.commonAncestorContainer ?? hit ?? null);
+    if (!el || el === item.el || !item.el.contains(el) || el.closest(ignore)) return null;
+    for (; el && el !== item.el; el = el.parentElement) {
+      if (guideFor(el)) return el;
+    }
+    return null;
+  }
+  function readInline(item: Item, el: Element) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const quote = cut(rangeText(range), 480);
+    if (!quote) return;
+    let context = item.target.context;
+    if (!context) {
+      // Manual selections and non-prose targets have no sentence context.
+      // Read only nearby visible text and honor author exclusions here too.
+      const container = el.parentElement?.closest('td,th,caption,figcaption,p');
+      range.selectNodeContents(container && item.el.contains(container) ? container : item.el);
+      const text = rangeText(range);
+      if (text.length <= 600) context = text;
+      else {
+        range.setEndBefore(el);
+        const start = rangeText(range).length;
+        context = excerpt(text, start, start + quote.length);
+      }
+    }
+    return { el, detail: { quote, context, guide: guideFor(el) } };
   }
   function point(el: Element | null, offset: number, end: boolean): [Text, number] | null {
     if (!el || !Number.isSafeInteger(offset) || offset < 0) return null;
@@ -376,6 +417,7 @@ export function attachPage(
       'background:#12ad880c;border:2px solid #0d987e;border-radius:8px;box-shadow:0 0 0 1px #fff8',
     context: 'background:#12ad880a;border:1.5px solid #239b838c;border-radius:8px',
     selected: 'background:#22b69738;box-shadow:inset 0 -2px #04866f;border-radius:3px',
+    term: 'background:#ffcc5738;box-shadow:inset 0 -3px #aa6200;border-radius:3px',
     saved: 'background:#f8cc4547;box-shadow:inset 0 -1px #e3b73378;border-radius:3px',
     edge: 'background:#65b2a1;border-radius:3px',
   };
@@ -418,6 +460,11 @@ export function attachPage(
     }
     for (const m of marks) draw(m, false);
     draw(active, true);
+    if (inline?.el.isConnected) {
+      for (const r of inline.el.getClientRects()) {
+        if (visible(r)) shapes.push(['term', r.left, r.top, r.width, r.height + 1]);
+      }
+    }
     while (layers.childElementCount > shapes.length) layers.lastChild?.remove();
     shapes.forEach(([style, x, y, w, h], i) => {
       const node =
@@ -510,13 +557,19 @@ export function attachPage(
     });
   }
 
-  function choose(item: Item | null) {
+  function choose(item: Item | null, hover = false) {
+    const owner = inlineOwner(item, hover);
+    if (
+      item === active && lastTarget && owner === (inline?.el ?? null) &&
+      (!owner || guideFor(owner) === inline?.detail.guide)
+    ) return;
+    inline = item && owner ? readInline(item, owner) : undefined;
     active = item;
     const target = item?.target || null;
-    const key = JSON.stringify(target);
+    const key = JSON.stringify([target, inline?.detail]);
     if (key !== lastTarget) {
       lastTarget = key;
-      post({ type: 'target', target });
+      post({ type: 'target', target, ...(inline && { inline: inline.detail }) });
     }
     redraw();
   }
@@ -555,9 +608,12 @@ export function attachPage(
     if (fresh && document.elementFromPoint)
       pointer.node = document.elementFromPoint(pointer.x, pointer.y);
     const el = block(pointer.node);
-    if (!el) return; // Keep the last passage when crossing the gutter to the side panel.
-    const item = underPointer(el);
-    if (item !== active) choose(item);
+    if (!el) {
+      // Keep the passage across the gutter, but leave a term when entering excluded content.
+      if (inline && parent(pointer.node)?.closest(ignore)) choose(active);
+      return;
+    }
+    choose(underPointer(el), true);
   }
   function release() {
     clearSelection();
@@ -698,7 +754,7 @@ export function attachPage(
     const selection = capture();
     const item = selection || underPointer(block(e.target));
     pinned = !!selection;
-    choose(item);
+    choose(item, true);
     if (moving && item) {
       moving = false;
       post({ type: 'move', target: item.target });
@@ -875,6 +931,7 @@ export function attachPage(
     speechFlag.hidden = true;
     pageKey = key;
     index = active = pointer = null;
+    inline = undefined;
     notes = [];
     marks = [];
     lastPositions = lastTarget = '';
@@ -898,7 +955,13 @@ export function attachPage(
         if (!restored) {
           pinned = visited = false;
           choose(active.el.isConnected ? describe(active.el) : null);
-        } else active = restored;
+        } else {
+          const target = { ...restored.target };
+          const guide = guideFor(restored.el);
+          if (guide && !target.span?.endPath) target.guide = guide;
+          else delete target.guide;
+          choose({ ...restored, target }, !visited);
+        }
       }
       refreshMarks();
     }, 200);
@@ -961,7 +1024,7 @@ export function attachPage(
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['hidden', 'open', 'aria-hidden'],
+      attributeFilter: ['hidden', 'open', 'aria-hidden', guideAttribute, 'data-spotcheck-ignore'],
     });
     if (window.ResizeObserver) {
       resizes = new ResizeObserver(redraw);

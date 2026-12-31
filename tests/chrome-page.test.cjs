@@ -316,3 +316,86 @@ test('page • nested chart with image role uses the figure and its caption', (t
   assert.match(a.target().label, /Figure/);
   assert.equal(a.target().quote, 'Full caption');
 });
+
+test('page • inline explanations follow the innermost nonempty guide, including edits', async (t) => {
+  const a = setup(t);
+  const p = a.el('#one');
+  p.dataset.spotcheckExplanation = 'Paragraph guide';
+  p.innerHTML = 'Before. <span data-spotcheck-explanation="Sentence guide">See the ' +
+    '<dfn data-spotcheck-explanation="First definition"><em>baseline</em></dfn>.</span>';
+  const term = a.el('#one dfn');
+  const inline = () => a.latest('target').inline;
+  a.pointer('#one em');
+  assert.equal(inline().guide, 'First definition');
+  assert.equal(inline().quote, 'baseline');
+  assert.equal(a.target().guide, 'Paragraph guide');
+  a.key('Shift');
+  assert.equal(inline(), undefined);
+  a.key('Shift', 'keyup');
+  assert.equal(inline().guide, 'First definition');
+  term.dataset.spotcheckExplanation = 'Revised definition';
+  await new Promise((done) => setTimeout(done, 260));
+  assert.equal(inline().guide, 'Revised definition');
+  term.dataset.spotcheckExplanation = ' ';
+  a.pointer('#one em');
+  assert.equal(inline().guide, 'Sentence guide');
+  assert.equal(inline().quote, 'See the baseline.');
+  a.pointer('#one');
+  assert.equal(inline(), undefined);
+  assert.equal(a.target().guide, 'Paragraph guide');
+});
+
+test('page • a pinned phrase chooses only a containing guide and keeps the comment range', (t) => {
+  const a = setup(t);
+  const p = a.el('#one');
+  p.dataset.spotcheckExplanation = 'Paragraph guide';
+  p.innerHTML = '<i data-spotcheck-ignore>Private note</i>Compare ' +
+    '<dfn data-spotcheck-explanation="Term one">relative <em>increase</em></dfn> and ' +
+    '<abbr data-spotcheck-explanation="Term two">rate</abbr>.';
+  const pin = (where) => {
+    a.pointer('#one em', 'pointerdown', 1);
+    const r = a.d.createRange();
+    r.setStart(a.el('#one em').firstChild, 0);
+    r.setEnd(a.el(where).firstChild, a.el(where).firstChild.length);
+    a.d.getSelection().removeAllRanges();
+    a.d.getSelection().addRange(r);
+    a.pointer(where, 'pointerup');
+  };
+  pin('#one em');
+  a.pointer('#one abbr');
+  const detail = a.latest('target').inline;
+  assert.equal(detail.guide, 'Term one');
+  assert.equal(detail.quote, 'relative increase');
+  assert.equal(detail.context, 'Compare relative increase and rate.');
+  assert.equal(a.target().quote, 'increase');
+  a.key(' ');
+  assert.equal(a.latest('key').target.quote, 'increase');
+  assert.doesNotMatch(JSON.stringify(a.latest('key')), /Term one|Term two/);
+  a.key(' ', 'keyup');
+  pin('#one abbr');
+  assert.equal(a.latest('target').inline, undefined);
+  assert.equal(a.target().guide, 'Paragraph guide');
+  assert.equal(a.target().quote, 'increase and rate');
+  pin('#three');
+  assert.equal(a.latest('target').inline, undefined);
+  assert.equal(a.target().guide, undefined);
+});
+
+test('page • an unannotated block can have bounded guides with no ignored text', (t) => {
+  const a = setup(t);
+  const p = a.el('#one');
+  p.innerHTML = 'Earlier findings. '.repeat(50) +
+    '<dfn>calibration<span hidden>Private detail</span></dfn> near the end.' +
+    '<span data-spotcheck-ignore data-spotcheck-explanation="Ignored">Ignore me</span>';
+  a.el('#one dfn').dataset.spotcheckExplanation = 'a'.repeat(2398) + '🧑b';
+  a.pointer('#one dfn');
+  const { inline, target } = a.latest('target');
+  assert.equal(target.guide, undefined);
+  assert.equal(inline.quote, 'calibration');
+  assert.match(inline.context, /calibration near the end/);
+  assert.ok(inline.context.length <= 600);
+  assert.doesNotMatch(inline.context, /Private detail|Ignore me/);
+  assert.equal(inline.guide, 'a'.repeat(2398) + '…');
+  a.pointer('#one [data-spotcheck-ignore]');
+  assert.equal(a.latest('target').inline, undefined);
+});

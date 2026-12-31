@@ -960,6 +960,67 @@ test('panel • Explain is a private reading action and releases the passage whe
   assert.deepEqual(savedNotes(a), []);
 });
 
+test('integrated • E switches between adjacent terms and the sentence without retargeting F', async (t) => {
+  const a = await setup(t);
+  const d = a.page.document;
+  const p = d.querySelector('#one');
+  p.dataset.spotcheckExplanation = 'Compare both summaries.';
+  p.innerHTML =
+    'First claim. The <span data-spotcheck-explanation="The middle value.">median</span>' +
+    ' differs from the <dfn data-spotcheck-explanation="The arithmetic average.">mean</dfn>. Last claim.';
+  const sentence = 'The median differs from the mean.';
+  for (const term of p.querySelectorAll('span,dfn')) {
+    term.getBoundingClientRect = () => new a.page.DOMRect(60, 152, 60, 18);
+    term.getClientRects = () => [term.getBoundingClientRect()];
+  }
+  let hit = p.querySelector('span').firstChild;
+  d.caretPositionFromPoint = () => ({ offsetNode: hit, offset: 2 });
+  a.hover('#one span');
+  a.key('e');
+  await wait(() => explanation(a), 'page E did not explain the first term');
+  assert.equal(explanation(a).querySelector('blockquote').textContent, 'median');
+  assert.equal(explanation(a).querySelector('.reply p').textContent, 'The middle value.');
+  assert.match(explanation(a).querySelector('details').textContent, /median differs from the mean/);
+  explanation(a).close();
+  await sleep(0); // Flush the panel's unlock message before sending more pointer events.
+
+  hit = p.querySelector('dfn').firstChild;
+  a.hover('#one dfn');
+  await sleep(0);
+  assert.equal(a.$('explain').tagName, 'BUTTON');
+  a.$('explain').click();
+  await wait(() => explanation(a), 'panel Explain did not follow the second term');
+  assert.equal(explanation(a).querySelector('blockquote').textContent, 'mean');
+  assert.equal(explanation(a).querySelector('.reply p').textContent, 'The arithmetic average.');
+  explanation(a).close();
+  await sleep(0);
+
+  hit = p.querySelector('span').nextSibling;
+  a.hover('#one');
+  await sleep(0);
+  panelKey(a, 'e');
+  await wait(() => explanation(a), 'panel E did not restore the passage');
+  assert.equal(explanation(a).querySelector('blockquote').textContent, sentence);
+  assert.equal(explanation(a).querySelector('.reply p').textContent, 'Compare both summaries.');
+  explanation(a).close();
+  await sleep(0);
+  assert.equal(savedNotes(a).length, 0);
+
+  hit = p.querySelector('dfn').firstChild;
+  a.hover('#one dfn');
+  a.key('f');
+  await wait(() => savedNotes(a).length === 1, 'F did not save the sentence');
+  const [note] = savedNotes(a);
+  assert.equal(note.reaction, 'f');
+  assert.equal(note.target.sentence, 2);
+  assert.equal(note.target.quote, sentence);
+  assert.doesNotMatch(JSON.stringify(note), /middle value|arithmetic average/);
+  a.$('copy').click();
+  await wait(() => a.records.length === 1, 'review was not copied');
+  assert.match(a.records[0], /> The median differs from the mean\./);
+  assert.doesNotMatch(a.records[0], /middle value|arithmetic average|Compare both summaries/);
+});
+
 test('panel • Investigate uses the flagged passage even after hover moves elsewhere', async (t) => {
   const a = await setup(t),
     $ = a.$;

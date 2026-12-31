@@ -2,9 +2,15 @@ import type { SpotCheckTarget, SpotCheckNote } from '@arjunrajlaboratory/spotche
 
 import type { ReactionKey } from '@arjunrajlaboratory/spotcheck-core';
 export type CommandKey = 'spaceUp' | 'spaceDown' | 'escape' | ReactionKey | 'e' | 'm' | 'n';
+/** Transient reading aid. Never attach this to a comment or a speech draft. */
+export interface InlineGuide {
+  quote: string;
+  context: string;
+  guide: string;
+}
 export type PageMessage =
   | { type: 'hello'; title: string; url: string }
-  | { type: 'target'; target: SpotCheckTarget | null }
+  | { type: 'target'; target: SpotCheckTarget | null; inline?: InlineGuide }
   | { type: 'positions'; tops: Record<string, number>; height: number }
   | { type: 'key'; key: CommandKey; target: SpotCheckTarget | null; immediate?: boolean }
   | { type: 'move'; target: SpotCheckTarget }
