@@ -8,7 +8,16 @@ export interface InlineGuide {
   context: string;
   guide: string;
 }
+// Prepared reading material stays separate from the comment and its anchor.
+export interface KeyPoint {
+  title: string;
+  summary: string;
+  why: string;
+  question: string;
+  audience: string;
+}
 export type PageMessage =
+  | { type: 'points'; points: KeyPoint[]; current: number; revision: number }
   | { type: 'hello'; title: string; url: string }
   | { type: 'passageChanged' }
   | { type: 'target'; target: SpotCheckTarget | null; inline?: InlineGuide }
@@ -29,6 +38,7 @@ export type PanelMessage =
       clickLive?: boolean;
     }
   | { type: 'notes'; notes: Pick<SpotCheckNote, 'id' | 'target'>[] }
+  | { type: 'point'; index: number; revision: number }
   | { type: 'jump'; target: SpotCheckTarget }
   | { type: 'scope'; wide: boolean }
   | { type: 'paragraphKey'; down: boolean; immediate?: boolean }

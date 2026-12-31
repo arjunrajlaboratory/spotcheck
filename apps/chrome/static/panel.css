@@ -343,6 +343,13 @@ article.expanded blockquote {
   border-top: 1px solid var(--line);
   background: white;
 }
+#composer:has(#keyCard:not([hidden])) {
+  max-height: 72dvh;
+  overflow: auto;
+}
+#composer:has(#keyCard:not([hidden])) :is(#prev, #next, #release) {
+  display: none;
+}
 #target {
   color: var(--green);
   font-size: 14px;

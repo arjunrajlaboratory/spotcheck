@@ -1,3 +1,4 @@
+import { mountKeyPoints } from '../../../packages/web/src/key-points-panel.js';
 import * as R from '@arjunrajlaboratory/spotcheck-core';
 import type {
   SpotCheckTarget,
@@ -145,6 +146,10 @@ interface SpotCheckPrefs {
   const rows = new Map<string, HTMLElement>();
   let closeExplanation: (() => void) | undefined;
   let readingLive = false;
+  let pointsRevision = 0;
+  const points = mountKeyPoints($('composer'), (index) =>
+    send({ type: 'point', index, revision: pointsRevision })
+  );
   const hasDialog = () => !!closeExplanation || !!document.querySelector('dialog[open]');
   const busy = () => !!(draft || editing || mode !== 'idle');
   const anchor = () => draft || target;
@@ -404,6 +409,7 @@ interface SpotCheckPrefs {
       speaking = mode !== 'idle',
       finishing = mode === 'waiting';
     $('composer').hidden = !attached;
+    points.setDisabled(!attached || writing || !!moving || hasDialog());
     $('pageTitle').textContent = review.title || 'Waiting for a page';
     $('pageTitle').title = review.url ? R.link(review.url) : '';
     $('pause').hidden = !attached && !paused;
@@ -825,7 +831,7 @@ interface SpotCheckPrefs {
       e.ctrlKey ||
       e.altKey ||
       (e.shiftKey && e.key !== ' ' && e.key !== 'Shift') ||
-      (e.target instanceof Element && e.target.closest('input,textarea,button'))
+      (e.target instanceof Element && e.target.closest('input,textarea,select,button'))
     )
       return;
     if (e.key === 'Shift') {
@@ -925,6 +931,7 @@ interface SpotCheckPrefs {
   function endReview() {
     paragraphKey = false;
     attached = false;
+    points.reset();
     closeExplanation?.();
     routeId++;
     if (storeKey && draft) persist();
@@ -982,6 +989,10 @@ interface SpotCheckPrefs {
     switch (msg.type) {
       case 'hello':
         loadReview(msg).catch(() => detach('Could not load the session. Click SpotCheck to retry.'));
+        break;
+      case 'points':
+        pointsRevision = msg.revision;
+        points.update(msg.points, msg.current);
         break;
       case 'passageChanged':
         if (readingLive && closeExplanation) {

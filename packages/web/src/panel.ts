@@ -10,7 +10,8 @@ const markup = `
 [hidden]{display:none!important}
 section{background:#fff;border:1px solid #ceded6;border-radius:17px;box-shadow:0 9px 32px #14362d18,0 2px 6px #14362d0a;max-height:calc(100dvh - 36px);overflow:auto}
 header,.row{display:flex;align-items:center;gap:7px}
-header{padding:13px 14px;flex-wrap:wrap}
+header{padding:10px 13px;flex-wrap:wrap;gap:6px}
+header button{padding:6px 7px}
 h2{font:600 21px Georgia,serif;letter-spacing:-.9px;margin:0;flex:1}
 svg{display:block;width:25px;height:25px}
 button,textarea,input{font:inherit;color:inherit}
@@ -54,10 +55,18 @@ kbd{font:600 11px/1.45 system-ui,sans-serif;color:var(--muted);background:#f2f6f
 footer{padding:12px 15px;border-top:1px solid var(--rule)}
 footer button{font-size:14px;padding:9px}
 #copy{flex:1}
+#contents:has(#keyCard:not([hidden])){display:flex;flex-direction:column}
+#contents:has(#keyCard:not([hidden])) #list{order:1}
+#contents:has(#keyCard:not([hidden])) footer{order:2}
+#compose:has(#keyCard:not([hidden])) blockquote{max-height:4.14em;font:15px/1.38 Georgia,serif;margin-bottom:9px}
+#compose:has(#keyCard:not([hidden])) #hint{margin-top:6px}
 @media print{:host{display:none!important}}
 @media (max-width:760px){
   :host(:not([data-paused])){inset:auto 10px 10px auto;width:calc(100vw - 20px)}
   section{max-height:46dvh}
+  section:has(#keyCard:not([hidden])){max-height:54dvh}
+  #compose:has(#keyCard:not([hidden])) :is(#target,blockquote){display:none}
+  #compose:has(#keyCard:not([hidden])) #keyCard{max-height:clamp(153px,24dvh,230px)}
   #contents{display:flex;flex-direction:column}
   #compose{padding:9px 12px}
   #list{max-height:124px;order:1}
@@ -119,6 +128,7 @@ export function mountPanel() {
     host,
     shadow,
     contents: get('contents'),
+    compose: get('compose'),
     voice: btn('voice'),
     pause: btn('pause'),
     config: get('config'),

@@ -1345,3 +1345,80 @@ test('panel • a saved voice preference survives the rename without activating 
   await wait(() => a.$('voice').textContent === 'Voice ready', 'voice failed');
   assert.equal(a.data.spotCheckVoice.vocab, 'New term');
 });
+
+test('integrated • Key points filters by reader and keeps feedback on the chosen passage', async (t) => {
+  const a = await setup(t, { request: false });
+  const $ = a.$, d = a.page.document;
+  Object.assign(d.querySelector('#one').dataset, {
+    spotcheckKeyPoint: 'The measurement',
+    spotcheckSummary: 'Shared finding.',
+  });
+  Object.assign(d.querySelector('#two').dataset, {
+    spotcheckKeyPoint: 'Proposed assignment',
+    spotcheckSummary: 'Team A reviewed four jobs.',
+    spotcheckWhy: 'Capacity limits are unknown.',
+    spotcheckQuestion: 'Would you change the queue?',
+    spotcheckFor: 'Team lead',
+  });
+  Object.assign(d.querySelector('p:last-of-type').dataset, {
+    spotcheckKeyPoint: 'Another perspective',
+    spotcheckSummary: 'Check the denominator.',
+    spotcheckFor: 'Statistician',
+  });
+  await a.session.set({ 'open:3': { tabId: 24, serial: 'reader' } });
+  await a.ready();
+  const reader = $('keyAudience');
+  await wait(() => reader.options.length === 3, 'reader views did not arrive');
+  assert.equal(reader.value, '');
+  assert.equal($('keyCard').hidden, true);
+  reader.value = 'Team lead';
+  reader.dispatchEvent(new reader.ownerDocument.defaultView.Event('change', { bubbles: true }));
+  $('keyPoints').click();
+  await wait(() => $('keyTitle').textContent === 'The measurement', 'shared point missing');
+  assert.equal($('keyProgress').textContent, '1 of 2');
+  $('keyNext').click();
+  await wait(() => $('keyTitle').textContent === 'Proposed assignment', 'wrong reader point');
+  assert.equal($('keyNext').disabled, true);
+  assert.equal($('keySummary').textContent, 'Team A reviewed four jobs.');
+  assert.equal($('keyWhy').textContent, 'Capacity limits are unknown.');
+  assert.equal($('keyQuestion').textContent, 'Would you change the queue?');
+  assert.equal($('quote').textContent, 'Second claim.');
+  assert.deepEqual(savedNotes(a), []);
+  a.hover('#one');
+  a.key('f');
+  await wait(() => savedNotes(a).length === 1, 'flag did not save');
+  const [note] = savedNotes(a);
+  assert.equal(note.reaction, 'f');
+  assert.equal(note.target.path, '#two');
+  assert.equal(note.target.quote, 'Second claim.');
+  $('copy').click();
+  await wait(() => a.records.length === 1, 'missing review export');
+  assert.match(a.records[0], /> Second claim\./);
+  const commentary = /Team lead|Proposed assignment|four jobs|Capacity limits|change the queue|Shared finding|denominator/;
+  assert.doesNotMatch(a.records[0], commentary);
+  assert.doesNotMatch(JSON.stringify(note), commentary);
+  $('keyExit').click();
+  await wait(() => $('keyCard').hidden, 'reader mode did not exit');
+  a.hover('#one');
+  await wait(() => $('quote').textContent.includes('First claim'), 'hover did not resume');
+});
+
+test('integrated • hiding an active key point retires its card and feedback target', async (t) => {
+  const a = await setup(t, { request: false });
+  const p = a.page.document.querySelector('#two');
+  p.dataset.spotcheckKeyPoint = 'Withdrawn recommendation';
+  p.dataset.spotcheckSummary = 'Retired rationale.';
+  await a.session.set({ 'open:3': { tabId: 24, serial: 'hidden' } });
+  await a.ready();
+  await wait(() => !a.$('keyMode').hidden, 'missing key point controls');
+  a.$('keyPoints').click();
+  await wait(() => !a.$('keyCard').hidden && a.$('quote').textContent === 'Second claim.', 'point did not open');
+  p.hidden = true;
+  await wait(() => a.$('keyMode').hidden, 'hidden point remained available');
+  assert.doesNotMatch(a.$('keyCard').textContent, /Withdrawn recommendation|Retired rationale/);
+  assert.doesNotMatch(a.$('quote').textContent, /Second claim/);
+  panelKey(a, 'f');
+  await sleep(0);
+  assert.deepEqual(savedNotes(a), []);
+  assert.equal(a.records.length, 0);
+});

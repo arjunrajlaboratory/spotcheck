@@ -196,3 +196,40 @@ test('static • a pinned phrase in a local report supports one-tap reactions an
   assert.equal(panel.querySelectorAll('article').length, 1);
   assert.deepEqual(errors, []);
 });
+
+test('static • offline key points cover an inline claim and a table without fetching a service', async (t) => {
+  const errors = [];
+  const source = report.replace('<em>short</em>',
+    '<span data-spotcheck-key-point="The claim" data-spotcheck-summary="First stop.">short</span>')
+    .replace('</main>', '<table data-spotcheck-key-point="The comparison" data-spotcheck-summary="Second stop.">' +
+      '<caption>Review times</caption><tr><td>12</td></tr></table></main>');
+  const dom = new JSDOM(embedReview(source), {
+    url: 'file:///review.html', runScripts: 'dangerously', pretendToBeVisual: true,
+    virtualConsole: new VirtualConsole().on('jsdomError', (e) => errors.push(e)),
+    beforeParse(w) {
+      w.fetch = () => { throw Error('unexpected fetch'); };
+      w.structuredClone = structuredClone;
+      w.Range.prototype.getBoundingClientRect = () => new w.DOMRect(10, 45, 130, 20);
+      w.Range.prototype.getClientRects = function () { return [this.getBoundingClientRect()]; };
+    },
+  });
+  const w = dom.window, d = w.document;
+  t.after(() => w.close());
+  const wait = () => new Promise((done) => w.requestAnimationFrame(done));
+  await wait();
+  d.querySelector('[data-spotcheck-launcher]').shadowRoot.querySelector('button').click();
+  const panel = d.querySelector('[data-spotcheck-panel]').shadowRoot;
+  const get = (id) => panel.getElementById(id);
+  get('keyPoints').click();
+  assert.equal(get('quote').textContent, 'short');
+  get('keyNext').click();
+  assert.equal(get('quote').textContent, 'Review times');
+  assert.equal(get('keySummary').textContent, 'Second stop.');
+  get('keyPrev').click();
+  panel.querySelector('[data-key="f"]').click();
+  assert.equal(panel.querySelector('article q').textContent, 'short');
+  get('keyExit').click();
+  assert.equal(get('keyCard').hidden, true);
+  await wait();
+  assert.deepEqual(errors, []);
+});

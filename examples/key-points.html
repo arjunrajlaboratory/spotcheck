@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Did either team get faster? · SpotCheck Key points</title>
+  <style>
+    :root{color-scheme:light;--ink:#182f2b;--green:#106551;--rule:#d0ddd5;background:#fbfaf6;color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+    *{box-sizing:border-box}
+    body{margin:0}main{max-width:810px;padding:clamp(22px,4vw,60px) clamp(20px,5vw,56px) 140px;margin:auto}
+    header{border-top:3px solid var(--green);padding-top:14px}
+    h1,h2,p{font-family:Georgia,serif;text-wrap:pretty}
+    h1{font-size:clamp(37px,4.9vw,59px);line-height:1.06;margin:17px 0 24px;letter-spacing:-.05em;font-weight:500}
+    h2{font-size:26px;line-height:1.2;margin:32px 0 10px;letter-spacing:-.018em}
+    p{font-size:clamp(19px,2.4vw,22px);line-height:1.53;margin:10px 0 22px}
+    dfn{font-style:normal;text-decoration:underline dotted #0b826c;text-decoration-thickness:1.5px;text-underline-offset:.2em}
+    kbd{font:600 13px system-ui;padding:1px 5px;border-radius:4px;background:#fff;border:1px solid #a8c4b9}
+    .eyebrow{color:var(--green);font-size:12px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}
+    aside{font-size:15px;padding:15px 18px;background:#e4f1ea;border-radius:10px;line-height:1.55}
+    aside strong{color:var(--green)}
+    .table-wrap{margin:22px 0;border:1px solid var(--rule);border-radius:12px;padding:12px clamp(10px,3vw,22px);background:white}
+    table{border-collapse:collapse;width:100%;font-size:clamp(13px,2.1vw,16px);font-variant-numeric:tabular-nums}
+    th,td{text-align:right;padding:9px 3px;border-bottom:1px solid var(--rule)}
+    th:first-child{text-align:left}thead th{color:#526861;font-size:.93em}tr:last-child>*{border:0}
+    caption{font-size:15px;line-height:1.45;color:#465e56;text-align:left;margin:5px 0 8px}
+    .times{display:grid;grid-template-columns:max-content repeat(5,1fr);align-items:center;text-align:center;gap:5px;font-size:clamp(13px,2.1vw,16px);margin:14px 0 6px;font-variant-numeric:tabular-nums}
+    .times b{font-size:.9em;padding-right:5px}
+    .times span{padding:5px 0;border-radius:5px;background:#edf2ee}
+    .times .median{background:var(--green);color:white;font-weight:700}
+    .times small{grid-column:1/-1;margin:6px 0 0;color:#465e56;line-height:1.42}
+    footer{font-size:15px;color:#465e56;border-top:1px solid var(--rule);padding-top:16px}
+    @media screen and (min-width:761px){body:has([data-spotcheck-panel]:not([data-paused])){margin-right:370px}}
+    @media screen and (max-width:760px){body:has([data-spotcheck-panel]:not([data-paused])) main{padding-bottom:55dvh}}
+    @media print{aside,footer{display:none}}
+  </style>
+</head>
+<body>
+<main id="main">
+  <header data-spotcheck-ignore>
+    <div class="eyebrow"><span>SpotCheck 1.7.0 · Key points</span><span>Fictional case study</span></div>
+    <h1>Did either team get faster?</h1>
+  </header>
+  <aside data-spotcheck-ignore>Choose <strong>Review</strong> and try <strong>Key points</strong>. Compare the second stop for <strong>Statistician</strong> and <strong>Team lead</strong>. The numbers stay the same. What would you ask each reader to decide?</aside>
+  <h2>Two teams, two rounds</h2>
+  <p id="definition" data-spotcheck-explanation="The pooled median is the middle time after you line up all the reviews from quickest to slowest. A team that submits more reviews gets more places in the line. That can shift the middle time even if each team works at exactly the same speed."><span id="change"
+      data-spotcheck-key-point="What fell by four minutes?"
+      data-spotcheck-summary="The middle review took 12 minutes in round one and 8 in round two. Each team kept its own pace."
+      data-spotcheck-why="A manager tracking how long reviews take and a trainer tracking staff learning need different measures."
+      data-spotcheck-question="Which result should lead the report?">The <dfn data-spotcheck-explanation="Sort all five review times together, ignoring which team did the work. The third time is the pooled median. It was 12 minutes in the first round and 8 in the second.">pooled median</dfn> fell from twelve minutes to eight, even though the <dfn data-spotcheck-explanation="Sort each team’s times separately. Team A always took 8 minutes and Team B always took 12. Their individual medians stayed the same in both rounds.">within-team medians</dfn> stayed the same.</span> <span data-spotcheck-explanation="In the first round, four of the five reviews took 12 minutes. In the second, four took 8 minutes. That was enough to move the middle review from one team to the other.">Only the <dfn data-spotcheck-explanation="The workload mix tells you how the work was divided. Team A did one of the five reviews in round one and four of the five in round two.">workload mix</dfn> changed.</span></p>
+  <div class="table-wrap">
+    <table id="mix" data-spotcheck-explanation="Read across a row to see how much work that team handled. There are five reviews in each round. When you sort their times, the third review decides the median. It belongs to Team B in the first round and Team A in the second."
+      data-spotcheck-key-point="Who counts toward the result?"
+      data-spotcheck-summary="In the first round, Team B supplied four of the five times. In the second, Team A did. Holding the original split fixed would give a 12-minute median both times."
+      data-spotcheck-why="Counting each review once lets the workload split change the comparison."
+      data-spotcheck-question="Would you hold the split fixed to compare the teams’ performance?"
+      data-spotcheck-for="Statistician">
+      <caption>Reviews completed per round. Each team took the same number of minutes for every review it completed.</caption>
+      <thead><tr><th scope="col">Team</th><th scope="col">Minutes each</th><th scope="col">Round 1</th><th scope="col">Round 2</th></tr></thead>
+      <tbody><tr><th scope="row">A</th><td>8</td><td>1</td><td>4</td></tr>
+      <tr><th scope="row">B</th><td>12</td><td>4</td><td>1</td></tr></tbody>
+    </table>
+    <div class="times" data-spotcheck-ignore>
+      <b>Round 1</b><span>8</span><span>12</span><span class="median">12</span><span>12</span><span>12</span>
+      <b>Round 2</b><span>8</span><span>8</span><span class="median">8</span><span>8</span><span>12</span>
+      <small>Review times in minutes, sorted from fastest to slowest. The third time in each row is the median.</small>
+    </div>
+  </div>
+  <h2>How should we assign the next five reviews?</h2>
+  <p id="inference" data-spotcheck-explanation="Imagine repeating the first round with the same mix of reviews. The team times are unchanged, so the middle review would still take twelve minutes. A faster pooled result can arise simply because more work went to the faster team.">The second round included more reviews from Team A. The pooled result alone cannot tell us whether either team improved.</p>
+  <p id="proposal"
+      data-spotcheck-key-point="Can the faster team take more work?"
+      data-spotcheck-summary="Team A completed four reviews at eight minutes each in round two. The table says nothing about how long work waited in its queue or how often it needed corrections."
+      data-spotcheck-why="A shorter review can still mean a longer wait or more rework."
+      data-spotcheck-question="What would you measure before making this assignment permanent?"
+      data-spotcheck-for="Team lead">We propose giving Team A four of every five reviews from now on.</p>
+  <h2>Draft conclusion</h2>
+  <p id="challenge" data-spotcheck-explanation="This is a deliberately flawed conclusion for you to flag. Both teams kept their original pace. Comparing each team with itself would reveal that immediately."
+      data-spotcheck-key-point="Does the evidence show learning?"
+      data-spotcheck-summary="Team A took eight minutes per review in both rounds. Team B took twelve both times. The only observed change was who did the work."
+      data-spotcheck-why="The claim attributes the drop to a change within each team. These figures can explain the entire drop without one."
+      data-spotcheck-question="Would you keep this conclusion, qualify it or remove it?">We conclude that both teams learned to review faster.</p>
+  <footer data-spotcheck-ignore>The last claim is deliberately flawed. Try <kbd>F</kbd> to flag it, or write a correction. Exit Key points, point at a dotted term and press <kbd>E</kbd> for its definition. Reading a definition leaves no comment.</footer>
+</main>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import { mountKeyPoints } from './key-points-panel.js';
 import {
   format,
   isReactionKey,
@@ -59,6 +60,10 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     throw Error('Destroy the active SpotCheck review before selecting another root.');
   }
   const ui = mountPanel();
+  let pointsRevision = 0;
+  const points = mountKeyPoints(ui.compose, (index) =>
+    page?.send({ type: 'point', index, revision: pointsRevision })
+  );
   const buttons = Object.keys(reactions)
     .filter(isReactionKey)
     .map((key) => {
@@ -114,6 +119,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     const active = anchor(),
       live = mode !== 'idle',
       waiting = mode === 'finishing';
+    points.setDisabled(locked() || paused);
     ui.pause.textContent = paused ? 'Resume' : 'Pause';
     ui.contents.hidden = ui.voice.hidden = paused;
     ui.host.toggleAttribute('data-paused', paused);
@@ -374,7 +380,12 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
   function receive(msg: PageMessage) {
     if (disposed || paused) return;
     switch (msg.type) {
+      case 'points':
+        pointsRevision = msg.revision;
+        points.update(msg.points, msg.current);
+        break;
       case 'hello': {
+        points.reset();
         const url = new URL(msg.url);
         if (!/^#(?:!|\/)/.test(url.hash)) url.hash = '';
         if (route && route !== url.href) {
@@ -458,6 +469,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
   function pause() {
     if (paused || disposed) return;
     paused = true;
+    points.reset();
     closeExplanation?.();
     disconnect();
     say();

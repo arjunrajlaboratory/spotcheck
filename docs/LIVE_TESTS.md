@@ -15,6 +15,7 @@ npm ci
 npm test
 npm run pack:local
 node packages/web/bin/spotcheck-embed.mjs examples/stress-test.html examples/live-review.html
+node packages/web/bin/spotcheck-embed.mjs examples/key-points.html examples/key-points-review.html
 python3 -m http.server 8765 --bind 127.0.0.1 --directory examples
 ```
 
@@ -81,6 +82,13 @@ Use a local copy of **Terms**. Schedule edits with a two-second delay in DevTool
 3. With the pointer stationary, replace the term with a clone that has a new explanation. Press **E** without moving. Expect the new definition.
 4. Put the same word twice in a single sentence longer than 600 characters. Give the two occurrences different meanings. Check that the second explanation and its copied context include the words surrounding the second occurrence.
 
+### Key points by reader
+
+1. Open `key-points-review.html` offline and choose **Review**. Repeat separately with Chrome on the unembedded `key-points.html`. Check two general points. Select **Statistician** and confirm the count changes to three. Start **Key points**. Read the first summary and question. No note should be saved.
+2. Advance to the table. Select **Team lead** and advance from the first point again. The second stop should now frame the proposed assignment. Move the pointer off the proposal and press **F**. Verify that the saved quote is the proposal, and the export excludes the question, role and summary.
+3. Start typing a note. Verify navigation is disabled. Save, then exit. Hover a term, press **E** and check ordinary review. Retry at a phone width and make sure the active passage is above the panel.
+4. In a temporary copy, remove a required summary, add an ignored point and try a title containing literal HTML. Expect incomplete and ignored points to be skipped. The title must render as text. Hide an active point and verify that its prompt disappears. An unannotated document should have no Key points control.
+
 ## 3. Try to break it
 
 Run these cases on a fresh copy. Unless specified, repeat in both embedded and extension modes. Save a clean export before each navigation, reload or permission change.
@@ -115,7 +123,7 @@ For A14, create a separate copy of the fixture next to the original, and put the
 - **Local conversion.** With a trusted self-contained input, use the file picker in a browser with network requests disabled. Open the result from disk in an empty folder. Verify the figures, article and typed comments still work. Check the network panel for requests introduced by SpotCheck. Browser speech and original report scripts have separate network behavior.
 - **Invalid files.** Try an empty HTML file, a non-HTML file, multiple files, invalid UTF-8, an already embedded copy and an HTML file with `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`. The picker must show an error and disable any stale download. Do not remove a security policy. Run the CLI twice with the same destination. The second run must exit unsuccessfully and leave both files intact.
 - **Mycelium.** Use a trusted example with figures, embedded data and slides. Run its normal report checker on both files. Compare values, links, print preview and slide count. Enter presentation before opening Review. Confirm Space and arrows navigate and Esc exits. Open Review, save one note, then present again. The overlay should disappear. On exit the same note should remain and hover should resume. Manually pause, enter and exit presentation again. The reviewer must remain paused.
-- **Packaging.** From an empty directory, install only the web tarball using `npm install --offline /absolute/path/to/arjunrajlaboratory-spotcheck-1.6.0.tgz`. Run `./node_modules/.bin/spotcheck-embed /absolute/path/to/stress-test.html ./check.html`. Open the result and repeat steps 1–4. No private registry or sibling checkout should be required.
+- **Packaging.** From an empty directory, install only the web tarball using `npm install --offline /absolute/path/to/arjunrajlaboratory-spotcheck-1.7.0.tgz`. Run `./node_modules/.bin/spotcheck-embed /absolute/path/to/stress-test.html ./check.html`. Open the result and repeat steps 1–4. No private registry or sibling checkout should be required.
 
 ## 5. Voice, reporting and cleanup
 

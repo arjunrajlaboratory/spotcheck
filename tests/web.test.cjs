@@ -627,3 +627,75 @@ test('explanation • without local AI, clipboard denial keeps a selectable prom
   assert.equal(manual.hidden, true);
   assert.equal(root.querySelector('a').hidden, true);
 });
+
+test('web • key points pin the annotated occurrence, preserve drafts and release to hover', async (t) => {
+  const a = browser(t);
+  const one = a.find('#one');
+  one.innerHTML = 'Same word. <span data-spotcheck-key-point="Decision" ' +
+    'data-spotcheck-summary="Plain language" data-spotcheck-question="Which one?" ' +
+    'data-spotcheck-explanation="Definition">Same <b>word.</b></span> Other words.';
+  a.w.Range.prototype.getBoundingClientRect = () => new a.w.DOMRect(25, 35, 150, 20);
+  a.w.Range.prototype.getClientRects = function () { return [this.getBoundingClientRect()]; };
+  const review = a.enableReview({ root: a.find('article') });
+  const get = (id) => a.panel().getElementById(id);
+  assert.equal(get('keyAudience').hidden, true);
+  get('keyPoints').click();
+  assert.equal(get('keySummary').textContent, 'Plain language');
+  assert.equal(get('keyProgress').textContent, '1 of 1');
+  await a.hover('#two');
+  assert.equal(get('quote').textContent, 'Same word.');
+  assert.equal(review.getReview().notes.length, 0);
+  const { root, close } = openReader(a);
+  assert.match(root.textContent, /Definition/);
+  close.click();
+  a.key('n');
+  assert.equal(get('keyExit').disabled, true);
+  get('note').value = 'Use the second result.';
+  get('note').dispatchEvent(new a.w.Event('input'));
+  get('save').click();
+  assert.equal(get('keyExit').disabled, false);
+  const [note] = review.getReview().notes;
+  assert.equal(note.target.quote, 'Same word.');
+  assert.equal(note.target.span.start, 11);
+  assert.equal(note.target.span.end, 21);
+  assert.doesNotMatch(JSON.stringify(note), /Decision|Plain language|Which one/);
+  assert.equal(get('keyCard').hidden, false);
+  a.key('Escape');
+  assert.equal(get('keyCard').hidden, true);
+  await a.hover('#two');
+  assert.equal(get('quote').textContent, 'A second observation.');
+});
+
+test('web • only valid, visible and in-scope points appear, with literal text and no stale roles', async (t) => {
+  const a = browser(t);
+  const mark = (selector, title, summary, reader = '') => Object.assign(a.find(selector).dataset, {
+    spotcheckKeyPoint: title, spotcheckSummary: summary, spotcheckFor: reader,
+  });
+  mark('#outside', 'Outside', 'Outside');
+  mark('#one', 'Incomplete', '  ');
+  mark('#two', 'Overlong', 'z'.repeat(501));
+  mark('h1', 'Hidden', 'Hidden');
+  a.find('h1').hidden = true;
+  const review = a.enableReview({ root: a.find('article') });
+  const get = (id) => a.panel().getElementById(id);
+  assert.equal(get('keyMode').hidden, true);
+  mark('#one', '<img>', '<script>literal</script>', 'Methods');
+  mark('#two', 'Budget', 'Costs', 'Operations');
+  await a.settle();
+  assert.equal(get('keyPoints').textContent, 'Key points · 1');
+  get('keyPoints').click();
+  assert.equal(get('keyAudience').value, 'Methods');
+  assert.equal(get('keyCard').querySelector('img,script'), null);
+  assert.equal(get('keyTitle').textContent, '<img>');
+  assert.equal(get('keySummary').textContent, '<script>literal</script>');
+  get('keyAudience').value = 'Operations';
+  get('keyAudience').dispatchEvent(new a.w.Event('change'));
+  assert.equal(get('keySummary').textContent, 'Costs');
+  assert.equal(get('quote').textContent, 'A second observation.');
+  review.pause();
+  assert.equal(get('keyCard').textContent.trim(), '');
+  review.resume();
+  assert.equal(get('keyCard').hidden, true);
+  assert.equal(get('keyAudience').value, 'Methods');
+  assert.deepEqual(a.copied, []);
+});

@@ -37,4 +37,8 @@ SpotCheck rereads a changed passage before continuing review. An open explanatio
 
 Use plain text, escape HTML attribute values once and keep each explanation within 2,400 UTF-16 code units. Anyone with the HTML can read the guides. Leave private author notes out. Rebuild existing review copies from their original source to pick up the new behavior.
 
+## Optional key points
+
+Add `data-spotcheck-key-point` for a short title and `data-spotcheck-summary` for a simple explanation to a paragraph, table, figure or inline span. Optionally add `data-spotcheck-why`, `data-spotcheck-question` and a public reader label in `data-spotcheck-for`. Readers can step through the relevant passages and comment on each one. See the [authoring instructions](https://github.com/arjunrajlaboratory/spotcheck/blob/main/docs/KEY_POINTS.md). All reader views are visible in the HTML.
+
 [Setup and testing](https://github.com/arjunrajlaboratory/spotcheck)

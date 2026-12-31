@@ -4,7 +4,13 @@
 
 Point at a sentence, hold **Space** to speak, then copy your comments with the passages they refer to. You can also drag across exact words, type a note or annotate a figure. SpotCheck uses the pointer and an optional microphone. It never needs a camera.
 
-**Private development workspace · 1.6.0** · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
+**Private development workspace · 1.7.0** · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
+
+## Key points
+
+[Try the example](examples/key-points.html) with the Chrome extension or embed the reviewer using the commands below. Pick **Statistician** or **Team lead**, choose **Key points**, and compare the second stop. The same numbers raise different questions. The amber highlight pins the passage for a reaction, a typed note or dictation. Choose **Exit** to resume hover review.
+
+The report author or their AI prepares these explanations and questions using the [reader brief and HTML contract](docs/KEY_POINTS.md). The feature appears on annotated reports and works offline. Anyone with the HTML can read all its annotations. Keep the original reader brief private.
 
 ## Try it
 
@@ -78,7 +84,7 @@ For Chrome, export active reviews before reloading the unpacked extension. See t
 Run `npm run pack:local` to produce local tarballs in `artifacts/`. The web tarball bundles the core and voice code and includes declarations. Install that one file into another project, adjusting the relative path to your checkout.
 
 ```sh
-npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-1.6.0.tgz
+npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-1.7.0.tgz
 ./node_modules/.bin/spotcheck-embed report.html
 ```
 

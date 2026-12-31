@@ -1,4 +1,5 @@
 import type { SpotCheckSpan, SpotCheckTarget, SpotCheckNote } from '@arjunrajlaboratory/spotcheck-core';
+import { addedPoint, collectPoints, pointAttributes } from './key-points.js';
 import { createSentenceDetector } from './sentences.js';
 import { excerpt, isReactionKey } from '@arjunrajlaboratory/spotcheck-core';
 import type { CommandKey, InlineGuide, PanelMessage, PageMessage } from './messages.js';
@@ -62,6 +63,11 @@ export function attachPage(
   let index: Catalog | null = null,
     lastPositions = '',
     lastTarget = '';
+  let points: ReturnType<typeof collectPoints> = [];
+  let focused: Element | null = null;
+  let pointsRevision = 0;
+  let hasPointMarkup = false;
+  let pointBadge: HTMLElement;
   let clickTalk = false,
     clickLive = false,
     pendingClick = 0;
@@ -354,7 +360,9 @@ export function attachPage(
   function capture() {
     const sel = document.getSelection();
     if (!sel?.rangeCount || sel.isCollapsed) return null;
-    const r = sel.getRangeAt(0);
+    return selectedRange(sel.getRangeAt(0));
+  }
+  function selectedRange(r: Range) {
     if (r.startContainer.getRootNode() !== document || r.endContainer.getRootNode() !== document)
       return null;
     if (
@@ -419,6 +427,38 @@ export function attachPage(
     }
     return item;
   }
+  function pointItem(el: Element) {
+    if (!readable(el)) return null;
+    const owner = block(el);
+    if (!owner) return null;
+    if (owner === el) return describe(owner);
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return selectedRange(r);
+  }
+  function publishPoints() {
+    post({
+      type: 'points',
+      points: points.map(({ info }) => info),
+      current: points.findIndex(({ el }) => el === focused),
+      revision: ++pointsRevision,
+    });
+    redraw();
+  }
+  function syncPoints() {
+    hasPointMarkup = !!scopeRoot.querySelector('[data-spotcheck-key-point]');
+    const next = hasPointMarkup ? collectPoints(scopeRoot, (el) => !!pointItem(el)) : [];
+    if (next.length === points.length && next.every(({ el, info }, i) =>
+      el === points[i].el && JSON.stringify(info) === JSON.stringify(points[i].info)
+    )) return;
+    points = next;
+    if (focused && !points.some(({ el }) => el === focused)) {
+      focused = null;
+      visited = false;
+      if (!held && !locked) choose(null);
+    }
+    publishPoints();
+  }
   function refreshMarks() {
     marks = [];
     for (const { id, target } of notes) {
@@ -437,6 +477,8 @@ export function attachPage(
     r.top < innerHeight &&
     r.left < innerWidth;
   const colors = {
+    phrase: 'background:#ffca4845;box-shadow:inset 0 -2px #b97812;border-radius:3px',
+    point: 'background:#ffca4826;outline:2px solid #b97812;border-radius:5px',
     active:
       'background:#12ad880c;border:2px solid #0d987e;border-radius:8px;box-shadow:0 0 0 1px #fff8',
     context: 'background:#12ad880a;border:1.5px solid #239b838c;border-radius:8px',
@@ -483,8 +525,25 @@ export function attachPage(
       else shapes.push(['edge', Math.min(innerWidth - 4, box.right + 9), box.top, 3, box.height]);
     }
     for (const m of marks) draw(m, false);
-    draw(active, true);
-    if (inline?.el.isConnected) {
+    pointBadge.hidden = true;
+    if (focused && active) {
+      const anchor = active.range || active.el;
+      const box = anchor.getBoundingClientRect();
+      if (visible(box)) {
+        if (active.range) {
+          // The inline wrapper has one box per line. A range would paint its
+          // nested definitions a second time.
+          for (const r of focused.getClientRects())
+            if (visible(r)) shapes.push(['phrase', r.left, r.top, r.width, r.height + 1]);
+        } else shapes.push(['point', box.left - 6, box.top - 4, box.width + 12, box.height + 8]);
+        // Keep the label in the margin so it never covers preceding lines.
+        const left = Math.min(box.left, active.el.getBoundingClientRect().left);
+        pointBadge.hidden = left < 96;
+        pointBadge.style.left = left - 90 + 'px';
+        pointBadge.style.top = Math.max(4, box.top) + 'px';
+      }
+    } else draw(active, true);
+    if (!focused && inline?.el.isConnected) {
       for (const r of inline.el.getClientRects()) {
         if (visible(r)) shapes.push(['term', r.left, r.top, r.width, r.height + 1]);
       }
@@ -598,7 +657,11 @@ export function attachPage(
     }
     redraw();
   }
-  function clearSelection() {
+  function clearSelection(point: Element | null = null) {
+    if (focused !== point) {
+      focused = point;
+      publishPoints();
+    }
     if (pinned) document.getSelection()?.removeAllRanges();
     pinned = visited = false;
   }
@@ -630,7 +693,7 @@ export function attachPage(
     return !dirty && el === active?.el && !active.range ? active : describe(el);
   }
   function follow(fresh = false) {
-    if (locked || held || pinned || dragging || visited || pendingClick || !pointer) return;
+    if (locked || held || pinned || focused || dragging || visited || pendingClick || !pointer) return;
     if (fresh && document.elementFromPoint)
       pointer.node = document.elementFromPoint(pointer.x, pointer.y);
     const el = block(pointer.node);
@@ -642,22 +705,29 @@ export function attachPage(
     choose(underPointer(el), true);
   }
   function release() {
+    const leavingPoint = !!focused;
     clearSelection();
-    if (active?.range) choose(describe(active.el));
+    if (leavingPoint) choose(null);
+    else if (active?.range) choose(describe(active.el));
     follow(true);
   }
-  function visit(item: Item | null) {
+  function visit(item: Item | null, point: Element | null = null) {
     if (!item) {
       post({ type: 'missing' });
       return;
     }
-    clearSelection();
+    clearSelection(point);
     visited = true;
     choose(item);
     const box = (item.range || item.el).getBoundingClientRect();
-    if (box.top < 8 || box.bottom > innerHeight - 8 || !visible(box)) {
-      item.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-      if (item.range) {
+    if (point || box.top < 8 || box.bottom > innerHeight - 8 || !visible(box)) {
+      (point || item.el).scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      if (point && innerWidth <= 760 && document.querySelector('[data-spotcheck-panel]')) {
+        // The embedded reviewer is a bottom sheet on narrow screens.
+        const r = (item.range || item.el).getBoundingClientRect();
+        if (r.bottom > innerHeight * 0.42)
+          window.scrollBy({ top: r.top - innerHeight * 0.1, behavior: 'instant' });
+      } else if (item.range) {
         const r = item.range.getBoundingClientRect();
         if (r.top < 0 || r.bottom > innerHeight)
           window.scrollBy({ top: r.top - innerHeight * 0.35, behavior: 'instant' });
@@ -718,6 +788,16 @@ export function attachPage(
           sendKey('spaceDown');
         }
         break;
+      case 'point': {
+        if (locked || held || moving || dragging || msg.revision !== pointsRevision) break;
+        dropClick();
+        if (msg.index === -1) release();
+        else {
+          const el = points[msg.index]?.el;
+          if (el) visit(pointItem(el), el);
+        }
+        break;
+      }
       case 'jump':
         visit(reread(msg.target));
         break;
@@ -762,7 +842,7 @@ export function attachPage(
       clickTalk &&
       el &&
       !moving &&
-      !pinned &&
+      !pinned && !focused &&
       !modified(e) &&
       !interactive(e) &&
       e.pointerType !== 'touch' &&
@@ -845,7 +925,9 @@ export function attachPage(
     remember(e);
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 5) press = null;
     if (e.buttons) return;
-    dragging = visited = false;
+    dragging = false;
+    if (focused) return;
+    visited = false;
     wide = e.shiftKey;
     if (!inControl(e) || parent(e.target)?.closest('a[href]')) follow();
   }
@@ -865,7 +947,7 @@ export function attachPage(
     if (!e.isTrusted || e.isComposing || panelEvent(e)) return;
     if (!active && !held && !locked && !moving) return;
     if (
-      (!active || (!pointer && !pinned && !visited)) &&
+      (!active || (!pointer && !pinned && !focused && !visited)) &&
       !held &&
       !locked &&
       !moving &&
@@ -893,11 +975,12 @@ export function attachPage(
       return;
     }
     if (key === 'escape') {
-      if (pinned || visited || locked || moving || held) {
+      if (pinned || focused || visited || locked || moving || held) {
         suppress(e);
         held = dragging = false;
+        const dismissing = locked;
         sendKey('escape');
-        release();
+        if (!dismissing) release();
       }
       return;
     }
@@ -965,18 +1048,21 @@ export function attachPage(
     notes = [];
     marks = [];
     lastPositions = lastTarget = '';
+    points = [];
+    focused = null;
     dirty = locked = held = pinned = visited = moving = dragging = false;
     post({ type: 'hello', url: location.href, title: document.title });
     const current = document.activeElement;
     const existing = !initial || current?.closest?.(controls) ? null : capture();
     pinned = !!existing;
     choose(existing);
+    syncPoints();
     return true;
   }
   function refreshActive() {
     if (!dirty || !active || locked || held) return;
-    if (pinned || visited || dragging || !pointer) {
-      const item = reread(active.target);
+    if (focused || pinned || visited || dragging || !pointer) {
+      const item = focused ? pointItem(focused) : reread(active.target);
       if (!item) clearSelection();
       choose(item);
       return;
@@ -1005,8 +1091,11 @@ export function attachPage(
           (type === 'attributes' && target.contains(el)) ||
           Array.from(removedNodes).some((removed) => removed.contains(el))
         );
-      if (affects(item.el) || (item.heading && affects(item.heading)) ||
-          (item.target.span?.endPath && records.some(({ target }) => item.range?.intersectsNode(target)))) {
+      if (
+        affects(item.el) ||
+        (item.heading && affects(item.heading)) ||
+        (item.target.span?.endPath && records.some(({ target }) => item.range?.intersectsNode(target)))
+      ) {
         // Invalidate a live reader immediately, even during a panel lock.
         // A draft or held microphone keeps its original anchor until unlock.
         dirty = true;
@@ -1015,6 +1104,7 @@ export function attachPage(
         refreshActive();
       }
     }
+    if (hasPointMarkup || addedPoint(records)) syncPoints();
     if (timer) return;
     timer = setTimeout(() => {
       timer = 0;
@@ -1033,6 +1123,12 @@ export function attachPage(
     const printStyle = shadow.appendChild(document.createElement('style'));
     printStyle.textContent = '@media print{div{display:none!important}}';
     layers = shadow.appendChild(document.createElement('div'));
+    pointBadge = shadow.appendChild(document.createElement('div'));
+    pointBadge.hidden = true;
+    pointBadge.textContent = 'Key point';
+    pointBadge.style.cssText =
+      'position:absolute;padding:3px 9px;border-radius:5px;font:650 12px/1.3 system-ui;' +
+      'color:#fff;background:#80520e;box-shadow:0 1px 3px #40260422';
     speechFlag = shadow.appendChild(document.createElement('div'));
     speechFlag.style.cssText =
       'position:absolute;left:50%;bottom:18px;transform:translateX(-50%);' +
@@ -1078,7 +1174,7 @@ export function attachPage(
     mutations = new MutationObserver(changed);
     const attributeFilter = [
       'hidden', 'open', 'aria-hidden', 'inert', 'contenteditable', 'role', 'style', 'class',
-      guideAttribute, 'data-spotcheck-ignore', 'data-glance-ignore',
+      guideAttribute, 'data-spotcheck-ignore', 'data-glance-ignore', ...pointAttributes,
     ];
     mutations.observe(scopeRoot, {
       subtree: true, childList: true, characterData: true, attributes: true, attributeFilter,
