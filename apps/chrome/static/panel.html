@@ -17,11 +17,12 @@
   <div id="empty">
     <h3 id="intro">Choose a page</h3>
     <p id="explain">Click the SpotCheck toolbar icon on a webpage to start a review.</p>
-    <div id="tips" hidden><p><kbd>Space</kbd> Hold to speak</p><p><kbd>⇧ Space</kbd> Speak about the paragraph</p><p><kbd>N</kbd> Type a comment</p><p><kbd>Esc</kbd> Release a selection</p></div>
+    <div id="tips" hidden><p><kbd>Space</kbd> Hold to speak</p><p><kbd>⇧ Space</kbd> Speak about the paragraph</p><p><kbd>F</kbd> Flag something that feels wrong</p><p><kbd>E</kbd> Explain this passage</p><p><kbd>N</kbd> Type a comment</p><p><kbd>Esc</kbd> Release a selection</p></div>
   </div>
 </main>
 <section id="composer" hidden>
   <div class="row"><strong id="target">Point to a passage</strong><span class="fill"></span><button id="release" class="link" hidden>Release</button>
+    <button class="link" id="explain" aria-haspopup="dialog" aria-keyshortcuts="E" title="Explain without adding a comment"><kbd aria-hidden="true">E</kbd> Explain</button>
     <button class="icon" id="prev" title="Previous passage" aria-label="Previous passage"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
     <button class="icon" id="next" title="Next passage" aria-label="Next passage"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
   </div>
@@ -38,7 +39,7 @@
       <span class="fill"></span><button class="link" id="cancel" hidden>Cancel</button><button class="primary" id="save" hidden>Save</button>
     </div>
   </div>
-  <div class="row" id="quick"><button data-key="k"><kbd>K</kbd> Keep</button><button data-key="x"><kbd>X</kbd> Cut</button><button data-key="s"><kbd>S</kbd> Source</button></div>
+  <div id="quick" role="group" aria-label="Quick reactions"></div>
   <div class="row" id="hint" role="status"></div>
 </section>
 <footer class="row">

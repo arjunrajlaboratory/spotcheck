@@ -1,10 +1,13 @@
 import {
   format,
+  isReactionKey,
   label,
   hints,
+  reactions,
   removeNote,
   upsertNote,
   link,
+  type ReactionKey,
   type SpotCheckDocument,
   type SpotCheckNote,
   type SpotCheckTarget,
@@ -12,8 +15,10 @@ import {
 import { SpeechController } from '@arjunrajlaboratory/spotcheck-voice';
 import { attachPage, type PageAdapter, type PageMessage } from './page.js';
 import { mountPanel } from './panel.js';
+import { openExplanation } from './explain.js';
 
 export type {
+  ReactionKey,
   SpotCheckDocument,
   SpotCheckNote,
   SpotCheckTarget,
@@ -40,11 +45,6 @@ export interface ReviewHandle {
   destroy(): void;
 }
 type Mode = 'idle' | 'space' | 'click' | 'button' | 'finishing';
-const quick = {
-  k: 'Keep this as written.',
-  x: 'Cut this.',
-  s: 'Check the evidence and add a primary source.',
-};
 let current: { root: Element; handle: ReviewHandle } | undefined;
 
 /** Call after mounting the article. Imports alone never touch the host page. */
@@ -59,6 +59,21 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     throw Error('Destroy the active SpotCheck review before selecting another root.');
   }
   const ui = mountPanel();
+  const buttons = Object.keys(reactions)
+    .filter(isReactionKey)
+    .map((key) => {
+      const button = document.createElement('button');
+      const shortcut = document.createElement('kbd');
+      shortcut.textContent = key.toUpperCase();
+      shortcut.setAttribute('aria-hidden', 'true');
+      button.setAttribute('aria-keyshortcuts', key.toUpperCase());
+      button.dataset.key = key;
+      button.title = reactions[key].text;
+      button.append(shortcut, reactions[key].label);
+      button.onclick = () => react(key);
+      ui.quick.append(button);
+      return button;
+    });
   const speech = new SpeechController();
   const life = new AbortController();
   let page: PageAdapter | undefined,
@@ -75,8 +90,9 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
   let doc: SpotCheckDocument = { title: options.title ?? document.title, notes: [] };
   let route = '';
   let notice = 0;
+  let closeExplanation: (() => void) | undefined;
   const snapshot = () => structuredClone(doc);
-  const locked = () => !!draft || mode !== 'idle' || !ui.config.hidden;
+  const locked = () => !!draft || mode !== 'idle' || !ui.config.hidden || !!closeExplanation;
   const anchor = () => draft || target;
   const actions = {
     getReview: snapshot,
@@ -122,6 +138,9 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     ui.dictate.disabled = !active || waiting || !ui.config.hidden;
     ui.dictate.textContent = waiting ? 'Finishing…' : live ? 'Stop' : 'Dictate';
     ui.dictate.classList.toggle('live', live);
+    ui.quick.hidden = ui.explain.hidden = !!draft || live || !ui.config.hidden;
+    ui.explain.disabled = !active;
+    for (const button of buttons) button.disabled = !active;
     const n = doc.notes.length;
     ui.download.disabled = ui.copy.disabled = !n || live;
     ui.copy.textContent = n ? 'Copy review · ' + n : 'Copy review';
@@ -181,7 +200,13 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
         text = document.createElement('p');
       quote.textContent = note.target.quote;
       text.textContent = note.text;
-      card.append(row, quote, text);
+      card.append(row, quote);
+      if (note.reaction && isReactionKey(note.reaction)) {
+        const tag = document.createElement('strong');
+        tag.textContent = reactions[note.reaction].label;
+        card.appendChild(tag);
+      }
+      card.appendChild(text);
       ui.list.appendChild(card);
     }
     page?.send({ type: 'notes', notes: doc.notes.map(({ id, target }) => ({ id, target })) });
@@ -199,13 +224,35 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     ui.note.value = '';
     ui.note.blur();
   }
-  function save(text: string) {
+  function save(text: string, key?: ReactionKey) {
     const at = anchor();
     if (!at || !text.trim() || mode !== 'idle') return;
-    upsertNote(doc, { id: editing ?? crypto.randomUUID(), target: at, text: text.trim() });
+    const reaction = editing ? doc.notes.find((note) => note.id === editing)?.reaction : key;
+    upsertNote(doc, {
+      id: editing ?? crypto.randomUUID(),
+      target: at,
+      text: text.trim(),
+      ...(reaction ? { reaction } : {}),
+    });
     reset();
     say();
     changed();
+  }
+  function react(key: ReactionKey) {
+    if (locked() || paused || !target) return;
+    save(reactions[key].text, key);
+  }
+  function explain() {
+    if (locked() || paused || !target) return;
+    closeExplanation = openExplanation(target, {
+      guide: target.guide,
+      host: ui.shadow,
+      onClose() {
+        closeExplanation = undefined;
+        render();
+      },
+    });
+    render();
   }
   function cancel() {
     speech.cancel();
@@ -286,7 +333,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
   }
   function talk(owner: 'click' | 'space' | 'button') {
     const at = anchor();
-    if (!at || mode !== 'idle' || !ui.config.hidden || paused) return;
+    if (!at || mode !== 'idle' || !ui.config.hidden || paused || closeExplanation) return;
     if (!speech.ready) {
       void settings();
       return;
@@ -327,6 +374,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
         const url = new URL(msg.url);
         if (!/^#(?:!|\/)/.test(url.hash)) url.hash = '';
         if (route && route !== url.href) {
+          closeExplanation?.();
           disconnect();
           reset();
           target = null;
@@ -351,6 +399,10 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
         render();
         break;
       case 'key':
+        if (closeExplanation) {
+          if (msg.key === 'escape') closeExplanation();
+          return;
+        }
         if (!locked() && msg.target) target = msg.target;
         if (msg.key === 'escape') {
           cancel();
@@ -367,7 +419,8 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
           render();
           ui.note.focus();
         } else if (msg.key === 'm') say('Move is available in the Chrome extension.');
-        else save(quick[msg.key]);
+        else if (msg.key === 'e') explain();
+        else if (isReactionKey(msg.key)) react(msg.key);
         break;
       case 'startClick':
         if (!locked() && clickTalk && speech.ready) {
@@ -393,6 +446,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
   function pause() {
     if (paused || disposed) return;
     paused = true;
+    closeExplanation?.();
     disconnect();
     say();
     page?.destroy();
@@ -408,6 +462,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
   function destroy() {
     if (disposed) return;
     disposed = true;
+    closeExplanation?.();
     clearTimeout(notice);
     life.abort();
     disconnect();
@@ -444,7 +499,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     }
   };
   ui.shadow.addEventListener('keydown', (event) => {
-    if (!(event instanceof KeyboardEvent)) return;
+    if (!(event instanceof KeyboardEvent) || closeExplanation || event.defaultPrevented) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       if (!ui.config.hidden) ui.dismiss.click();
@@ -458,6 +513,7 @@ export function enableReview(options: ReviewOptions = {}): ReviewHandle {
     if (event.target instanceof HTMLButtonElement) event.target.blur();
   });
   ui.save.onclick = () => save(ui.note.value);
+  ui.explain.onclick = explain;
   ui.cancel.onclick = cancel;
   ui.pause.onclick = () => (paused ? resume() : pause());
   ui.voice.onclick = () => {

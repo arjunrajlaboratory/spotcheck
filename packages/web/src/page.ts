@@ -1,5 +1,6 @@
 import type { SpotCheckSpan, SpotCheckTarget, SpotCheckNote } from '@arjunrajlaboratory/spotcheck-core';
 import { createSentenceDetector } from './sentences.js';
+import { isReactionKey } from '@arjunrajlaboratory/spotcheck-core';
 import type { CommandKey, PanelMessage, PageMessage } from './messages.js';
 export type { CommandKey, PanelMessage, PageMessage } from './messages.js';
 
@@ -144,7 +145,12 @@ export function attachPage(
     // Support sites that render prose in generic containers. Never outline
     // a whole app shell just because the pointer is in its left margin.
     const box = el.closest(fallback);
-    if (!box || !inside(box) || box === host || box.querySelector(semantic + ',div,article,section,main'))
+    if (
+      !box ||
+      !inside(box) ||
+      box === host ||
+      box.querySelector(semantic + ',div,article,section,main')
+    )
       return null;
     return clean(box.textContent) ? box : null;
   }
@@ -201,8 +207,10 @@ export function attachPage(
       const isHeading = el.matches(heading);
       if (isHeading) headings.push(el);
       const kind =
-        cut(clean(el.getAttribute('data-spotcheck-block') ?? el.getAttribute('data-glance-block')), 60) ||
-        (isHeading ? 'Heading' : names[el.localName] || 'Passage');
+        cut(
+          clean(el.getAttribute('data-spotcheck-block') ?? el.getAttribute('data-glance-block')),
+          60
+        ) || (isHeading ? 'Heading' : names[el.localName] || 'Passage');
       const n = (counts.get(kind) || 0) + 1;
       counts.set(kind, n);
       numbered.set(el, { label: kind + ' ' + n, heading: headings.at(-1) });
@@ -225,6 +233,8 @@ export function attachPage(
       path: path(el),
       quote: range ? rangeText(range) : quoteFor(el),
     };
+    const guide = el.getAttribute('data-spotcheck-explanation')?.trim();
+    if (guide && !span?.endPath) target.guide = cut(guide, 2400);
     if (span) target.span = span;
     return target.quote ? { el, target, range } : null;
   }
@@ -254,7 +264,9 @@ export function attachPage(
         }
       }
       if (hidden) continue;
-      const container = el.closest('p,li,h1,h2,h3,h4,h5,h6,div,section,td,th,figcaption,pre,blockquote');
+      const container = el.closest(
+        'p,li,h1,h2,h3,h4,h5,h6,div,section,td,th,figcaption,pre,blockquote'
+      );
       if (lastBlock !== container) parts.push(' ');
       lastBlock = container;
       parts.push(
@@ -360,7 +372,8 @@ export function attachPage(
     r.top < innerHeight &&
     r.left < innerWidth;
   const colors = {
-    active: 'background:#12ad880c;border:2px solid #0d987e;border-radius:8px;box-shadow:0 0 0 1px #fff8',
+    active:
+      'background:#12ad880c;border:2px solid #0d987e;border-radius:8px;box-shadow:0 0 0 1px #fff8',
     context: 'background:#12ad880a;border:1.5px solid #239b838c;border-radius:8px',
     selected: 'background:#22b69738;box-shadow:inset 0 -2px #04866f;border-radius:3px',
     saved: 'background:#f8cc4547;box-shadow:inset 0 -1px #e3b73378;border-radius:3px',
@@ -752,7 +765,12 @@ export function attachPage(
     if (!inControl(e) || parent(e.target)?.closest('a[href]')) follow();
   }
   function sendKey(key: CommandKey, immediate = false) {
-    post({ type: 'key', key, target: active?.target || null, ...(immediate ? { immediate: true } : {}) });
+    post({
+      type: 'key',
+      key,
+      target: active?.target || null,
+      ...(immediate ? { immediate: true } : {}),
+    });
   }
   function suppress(e: KeyboardEvent) {
     e.preventDefault();
@@ -808,7 +826,7 @@ export function attachPage(
       held ||
       moving ||
       dragging ||
-      (key !== ' ' && key !== 'n' && key !== 'k' && key !== 'x' && key !== 's' && key !== 'm')
+      (key !== ' ' && key !== 'n' && key !== 'e' && !isReactionKey(key) && key !== 'm')
     )
       return;
     suppress(e);

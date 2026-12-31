@@ -1,6 +1,7 @@
 import type { SpotCheckTarget, SpotCheckNote } from '@arjunrajlaboratory/spotcheck-core';
 
-export type CommandKey = 'spaceUp' | 'spaceDown' | 'escape' | 's' | 'k' | 'x' | 'm' | 'n';
+import type { ReactionKey } from '@arjunrajlaboratory/spotcheck-core';
+export type CommandKey = 'spaceUp' | 'spaceDown' | 'escape' | ReactionKey | 'e' | 'm' | 'n';
 export type PageMessage =
   | { type: 'hello'; title: string; url: string }
   | { type: 'target'; target: SpotCheckTarget | null }

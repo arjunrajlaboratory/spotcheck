@@ -157,8 +157,18 @@ h1 img {
   font-size: 14px;
   color: var(--sub);
 }
-#pageTitle,
-#target {
+#target,
+article .row .link {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.22;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+#pageTitle {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -404,12 +414,34 @@ textarea {
   padding: 5px 8px;
 }
 #quick {
-  justify-content: space-between;
-  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
   margin: 7px -5px 0;
 }
 #quick button {
-  font-weight: 490;
+  font-weight: 500;
+  justify-content: flex-start;
+  gap: 5px;
+}
+#quick [data-key="f"] kbd, article[data-reaction="f"] {
+  background: #fff7e7;
+  border-color: #e6cba0;
+}
+#explain {
+  flex-shrink: 0;
+}
+button.investigate {
+  color: #845207;
+  padding: 3px 0;
+  margin-top: 3px;
+}
+@media (max-width: 336px) {
+  #quick button {font-size: 13px; gap: 3px}
+  #explain kbd {display: none}
+}
+@media (max-width: 285px) {
+  #quick { grid-template-columns: repeat(2, minmax(0,1fr)) }
 }
 kbd {
   font:

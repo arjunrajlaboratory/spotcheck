@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SpotCheck — Point and Speak",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "minimum_chrome_version": "135",
   "description": "Review at the speed of thought. Point at a passage, hold Space to speak, and copy your comments with the original quotes.",
   "icons": {

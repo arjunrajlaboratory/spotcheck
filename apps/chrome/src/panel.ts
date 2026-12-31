@@ -10,6 +10,7 @@ import {
   type SpotCheckVoiceStatus,
 } from '@arjunrajlaboratory/spotcheck-voice';
 import type { CommandKey, PageMessage, PanelMessage } from '@arjunrajlaboratory/spotcheck/page';
+import { openExplanation } from '../../../packages/web/src/explain.js';
 import { MoonshineController } from './moonshine';
 type Engine = SpotCheckVoiceMode | 'moonshine';
 interface SpotCheckPrefs {
@@ -26,6 +27,7 @@ interface SpotCheckPrefs {
     | 'pause'
     | 'all'
     | 'release'
+    | 'explain'
     | 'prev'
     | 'next'
     | 'mic'
@@ -98,11 +100,17 @@ interface SpotCheckPrefs {
   let speech: SpeechController | MoonshineController = chromeSpeech;
   const input = $('note'),
     session = chrome.storage.session;
-  const actions = {
-    k: 'Keep this as written.',
-    x: 'Cut this.',
-    s: 'Check the evidence and add a primary source.',
-  };
+  for (const [key, action] of Object.entries(R.reactions)) {
+    const control = document.createElement('button');
+    control.dataset.key = key;
+    control.setAttribute('aria-keyshortcuts', key.toUpperCase());
+    control.title = action.text;
+    const badge = document.createElement('kbd');
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = key.toUpperCase();
+    control.append(badge, action.label);
+    $('quick').append(control);
+  }
   const quickButtons = $('quick').querySelectorAll('button');
   let win: number | undefined,
     request: ActiveRequest | null = null;
@@ -134,7 +142,8 @@ interface SpotCheckPrefs {
     opening = false;
   let downloadState: SpotCheckVoiceStatus | 'checking' = 'checking';
   const rows = new Map<string, HTMLElement>();
-  const hasDialog = () => !!document.querySelector('dialog[open]');
+  let closeExplanation: (() => void) | undefined;
+  const hasDialog = () => !!closeExplanation || !!document.querySelector('dialog[open]');
   const busy = () => !!(draft || editing || mode !== 'idle');
   const anchor = () => draft || target;
   function toast(message: string, delay = 3400) {
@@ -195,11 +204,12 @@ interface SpotCheckPrefs {
     input.blur();
     mode = 'idle';
   }
-  function commit(text: string, to = anchor()) {
+  function commit(text: string, to = anchor(), reaction?: R.ReactionKey) {
     if (!text.trim() || !to || !attached || moving || mode !== 'idle') return;
     const old = review.notes.find((n) => n.id === editing);
     const n: SpotCheckNote = old || { id: crypto.randomUUID(), target: to, text: '' };
     n.text = text.trim();
+    if (reaction) n.reaction = reaction;
     R.upsertNote(review, n);
     reveal = n.id;
     reset();
@@ -287,6 +297,7 @@ interface SpotCheckPrefs {
     rows.clear();
     for (const n of [...review.notes].reverse()) {
       const card = element(sc, 'article', 'item' + (n.target.span ? ' specific' : ''));
+      if (R.isReactionKey(n.reaction)) card.dataset.reaction = n.reaction;
       rows.set(n.id, card);
       const row = element(card, 'div', 'row');
       button(row, R.label(n.target), () => visit(n), 'link').title = 'Go to ' + R.label(n.target);
@@ -299,6 +310,19 @@ interface SpotCheckPrefs {
       }
       element(card, 'blockquote', '', n.target.quote);
       element(card, 'p', '', n.text);
+      if (n.reaction === 'f' && attached) {
+        button(
+          card,
+          'Investigate',
+          () =>
+            explain(
+              n.target,
+              'What, if anything, might be wrong here? Check the reasoning and the evidence. Please leave the text unchanged.' +
+                (n.text === R.reactions.f.text ? '' : ' My concern is ' + n.text)
+            ),
+          'link investigate'
+        );
+      }
       card.onclick = (e) => {
         if (
           e.target instanceof Element &&
@@ -416,6 +440,8 @@ interface SpotCheckPrefs {
     $('mic').setAttribute('aria-label', $('micText').textContent);
     $('mic').classList.toggle('red', speaking && !finishing);
     $('quick').hidden = writing || !!moving;
+    $('explain').hidden = writing || !!moving;
+    $('explain').disabled = !t;
     for (const b of quickButtons) b.disabled = !t;
     $('hint').classList.toggle('hot', speaking);
     $('capture').hidden = speech !== moonshine || !speaking || !speech.input?.enabled;
@@ -465,9 +491,22 @@ interface SpotCheckPrefs {
   $('next').onclick = () => send({ type: 'step', delta: 1 });
   $('save').onclick = saveDraft;
   $('cancel').onclick = () => cancel();
+  function explain(passage: SpotCheckTarget | null, question?: string) {
+    if (!passage || busy() || hasDialog() || moving || !attached) return;
+    closeExplanation = openExplanation(passage, {
+      guide: passage.guide,
+      question,
+      onClose() {
+        closeExplanation = undefined;
+        if (attached) render();
+      },
+    });
+    state();
+  }
+  $('explain').onclick = () => explain(target);
   for (const b of quickButtons) {
-    const key = b.dataset.key;
-    if (key === 'k' || key === 's' || key === 'x') b.onclick = () => commit(actions[key]);
+    const name = b.dataset.key;
+    if (R.isReactionKey(name)) b.onclick = () => key(name, 'panel');
   }
   input.onfocus = () => {
     if (!draft && target) {
@@ -737,6 +776,7 @@ interface SpotCheckPrefs {
       if (hold === owner || (immediate && mode === 'waiting')) finish(immediate);
       return;
     }
+    if (closeExplanation && keyName === 'escape') return closeExplanation();
     if (hasDialog() || !attached) return;
     if (keyName === 'escape') {
       cancel();
@@ -753,7 +793,8 @@ interface SpotCheckPrefs {
       window.focus();
       input.focus();
     }
-    if (keyName === 'k' || keyName === 's' || keyName === 'x') commit(actions[keyName]);
+    if (keyName === 'e') explain(target);
+    if (R.isReactionKey(keyName)) commit(R.reactions[keyName].text, target, keyName);
   }
   let paragraphKey = false;
   function endParagraphKey(immediate = false) {
@@ -794,7 +835,7 @@ interface SpotCheckPrefs {
       return;
     }
     const k = e.key.toLowerCase();
-    if (k !== ' ' && k !== 'k' && k !== 'x' && k !== 's' && k !== 'm' && k !== 'n') return;
+    if (k !== ' ' && k !== 'e' && !R.isReactionKey(k) && k !== 'm' && k !== 'n') return;
     e.preventDefault();
     if (!e.repeat) key(k === ' ' ? 'spaceDown' : k, 'panel');
   });
@@ -878,6 +919,7 @@ interface SpotCheckPrefs {
   function endReview() {
     paragraphKey = false;
     attached = false;
+    closeExplanation?.();
     routeId++;
     if (storeKey && draft) persist();
     storeKey = '';
@@ -1071,6 +1113,7 @@ interface SpotCheckPrefs {
   window.addEventListener('resize', schedule);
   if (window.ResizeObserver) new ResizeObserver(schedule).observe($('scroll'));
   window.addEventListener('pagehide', () => {
+    closeExplanation?.();
     if (storeKey && draft) persist();
     speech.release();
     port?.disconnect();

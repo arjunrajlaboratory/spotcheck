@@ -826,6 +826,210 @@ test('integrated • a sentence keeps its paragraph context, identity and precis
   await sleep(15);
   assert.equal($('quote').textContent, 'First claim.');
 });
+function savedNotes(a) {
+  return Object.entries(a.data).find(([key]) => key.startsWith('review:'))?.[1].notes ?? [];
+}
+
+function panelKey(a, key, options = {}, target) {
+  const d = a.$('note').ownerDocument;
+  return (target || d.body).dispatchEvent(
+    new d.defaultView.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })
+  );
+}
+
+function explanation(a) {
+  return a
+    .$('note')
+    .ownerDocument.querySelector('[data-spotcheck-explanation]')
+    ?.shadowRoot?.querySelector('dialog[open]');
+}
+
+test('integrated • Feels off saves the hovered sentence immediately and keeps details on edit', async (t) => {
+  const a = await setup(t),
+    $ = a.$,
+    hitFirst = formatted(a);
+  a.page.document.querySelector('#one').setAttribute('data-spotcheck-explanation', 'GUIDE_ONLY_731');
+  a.hover('em');
+  a.key('f');
+  hitFirst();
+  a.hover('#one');
+  await wait(() => savedNotes(a).length === 1, 'F did not save');
+  const [note] = savedNotes(a);
+  assert.equal(note.reaction, 'f');
+  assert.match(note.text, /something feels wrong/i);
+  assert.equal(note.target.quote, 'This result needs evidence.');
+  assert.equal(note.target.sentence, 2);
+  assert.equal($('note').value, '');
+  assert.equal($('quote').textContent, 'First claim.');
+  assert.equal(a.tracks.length, 0);
+  assert.equal(a.popups.length, 0);
+  assert.equal(a.records.length, 0);
+  $('copy').click();
+  await wait(() => $('toast').textContent.startsWith('Copied'), 'no review');
+  assert.doesNotMatch(a.records[0], /GUIDE_ONLY_731/);
+  assert.match(a.records[0], /something feels wrong/i);
+  assert.match(a.records[0], /investigate before editing/i);
+  assert.match(a.records[0], /unchanged pending my decision/i);
+  assert.match(a.records[0], /selection: 13–40/i);
+  assert.match(
+    a.records[0],
+    /Paragraph context\n> First claim. This result needs evidence. Last claim./
+  );
+  const edit = [...$('scroll').querySelectorAll('button')].find((el) => el.textContent === 'Edit');
+  edit.click();
+  a.type('The denominators may differ.');
+  $('save').click();
+  await wait(() => $('scroll').textContent.includes('The denominators may differ.'), 'edit lost');
+  await sleep(10); // Let the edit jump and page notifications settle before closing the DOM.
+  await a.reopen();
+  assert.equal($('count').textContent, '1');
+  const [updated] = savedNotes(a);
+  assert.equal(updated.id, note.id);
+  assert.equal(updated.reaction, 'f');
+  assert.deepEqual(updated.target, note.target);
+  $('copy').click();
+  await wait(() => $('toast').textContent.startsWith('Copied'), 'edited review missing');
+  assert.match(a.records[1], /The denominators may differ/);
+  assert.match(a.records[1], /investigate before editing/i);
+  assert.match(a.records[1], /> This result needs evidence\./);
+});
+
+test('integrated • every reaction works from both keyboard surfaces without activating voice', async (t) => {
+  const a = await setup(t);
+  const keys = ['f', 'd', 's', 'a', 'k', 'x'];
+  a.hover('#one');
+  for (const key of keys) a.key(key);
+  await wait(() => savedNotes(a).length === keys.length, 'missing page reactions');
+  a.hover('#two');
+  await wait(() => a.$('quote').textContent === 'Second claim.', 'target did not follow');
+  for (const key of keys) {
+    panelKey(a, key);
+    panelKey(a, key, { repeat: true });
+  }
+  const notes = savedNotes(a);
+  assert.deepEqual(
+    notes.map((n) => n.reaction),
+    [...keys, ...keys]
+  );
+  assert.equal(new Set(notes.map((n) => n.id)).size, 2 * keys.length);
+  assert.equal(new Set(notes.map((n) => n.text)).size, keys.length);
+  assert.ok(notes.slice(0, keys.length).every((n) => n.target.path === '#one'));
+  assert.ok(notes.slice(keys.length).every((n) => n.target.path === '#two'));
+  assert.equal(a.sessions.length + a.tracks.length + a.audio.workers.length, 0);
+});
+
+test('panel • Explain is a private reading action and releases the passage when closed', async (t) => {
+  const a = await setup(t);
+  const d = a.$('note').ownerDocument;
+  const calls = [];
+  d.defaultView.open = (...args) => calls.push(args);
+  d.defaultView.fetch = async (...args) => calls.push(args);
+  formatted(a);
+  a.page.document.querySelector('#two').setAttribute('data-spotcheck-explanation', '<i>Guide text</i>');
+  a.hover('em');
+  a.key('e');
+  await wait(() => explanation(a), 'E did not open an explanation');
+  const modal = explanation(a);
+  assert.match(modal.textContent, /This result needs evidence/);
+  a.hover('#two');
+  a.key('f');
+  panelKey(a, 'd');
+  panelKey(a, 'e');
+  await sleep(15);
+  assert.equal(explanation(a), modal);
+  assert.equal(d.querySelectorAll('[data-spotcheck-explanation]').length, 1);
+  assert.match(modal.textContent, /This result needs evidence/);
+  assert.equal(a.$('count').textContent, '0');
+  assert.equal(a.tracks.length + a.records.length + a.popups.length + calls.length, 0);
+  assert.equal(
+    a.sent.some((m) => m.type === 'readText'),
+    false
+  );
+  modal.close();
+  await wait(() => !explanation(a), 'dialog stayed open');
+  a.hover('#two');
+  await wait(() => a.$('quote').textContent === 'Second claim.', 'hover stayed locked');
+  panelKey(a, 'e');
+  await wait(() => explanation(a), 'panel E did not work');
+  assert.match(explanation(a).textContent, /Second claim/);
+  assert.match(explanation(a).textContent, /<i>Guide text<\/i>/);
+  assert.equal(explanation(a).querySelector('i'), null);
+  a.switchTab(25);
+  await wait(() => !a.connected(), 'tab did not detach');
+  assert.ok(!explanation(a), 'private quote remained after a tab switch');
+  assert.deepEqual(savedNotes(a), []);
+});
+
+test('panel • Investigate uses the flagged passage even after hover moves elsewhere', async (t) => {
+  const a = await setup(t),
+    $ = a.$;
+  formatted(a);
+  const flag = $('quick').querySelector('[data-key="f"]');
+  assert.ok(flag.disabled);
+  a.hover('em');
+  await wait(() => !flag.disabled, 'flag control stayed disabled');
+  flag.click();
+  const edit = [...$('scroll').querySelectorAll('button')].find((el) => el.textContent === 'Edit');
+  edit.click();
+  a.type('The denominators may differ.');
+  $('save').click();
+  a.hover('#two');
+  await wait(() => $('quote').textContent === 'Second claim.', 'hover did not resume');
+  $('scroll').querySelector('button.investigate').click();
+  const modal = explanation(a);
+  assert.equal(modal.querySelector('blockquote').textContent, 'This result needs evidence.');
+  assert.match(modal.querySelector('textarea').value, /wrong/i);
+  assert.equal(a.records.length, 0);
+  const copy = [...modal.querySelectorAll('button')].find((el) => el.textContent === 'Copy for AI');
+  copy.click();
+  await wait(() => !modal.querySelector('a').hidden, 'copy did not finish');
+  assert.match(a.records[0], /This result needs evidence/);
+  assert.match(a.records[0], /First claim/);
+  assert.match(a.records[0], /wrong/i);
+  assert.match(a.records[0], /denominators may differ/);
+  assert.doesNotMatch(a.records[0], /Second claim|Extra source|private=1|fragment/);
+  a.key('Escape');
+  await wait(() => !explanation(a), 'Esc on the page did not close the dialog');
+  assert.equal($('count').textContent, '1');
+});
+
+test('panel • shortcuts cannot replace text or interrupt dictation', async (t) => {
+  const a = await setup(t);
+  a.hover('#one');
+  await wait(() => a.$('quote').textContent.includes('First claim'), 'no active passage');
+  for (const key of ['f', 'd', 'a', 'e']) {
+    for (const modifier of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey', 'isComposing'])
+      assert.ok(panelKey(a, key, { [modifier]: true }));
+    assert.ok(panelKey(a, key, {}, a.$('note')));
+  }
+  a.type('Unfinished draft');
+  panelKey(a, 'f');
+  panelKey(a, 'e');
+  a.key('d');
+  await sleep(15);
+  assert.equal(a.$('note').value, 'Unfinished draft');
+  assert.equal(a.$('count').textContent, '0');
+  assert.ok(!explanation(a));
+  a.$('cancel').click();
+  await a.enable(false);
+  a.hover('#one');
+  a.key(' ');
+  await wait(() => a.sessions.length === 1, 'voice did not start');
+  a.key('a');
+  panelKey(a, 'f');
+  panelKey(a, 'e');
+  a.key(' ', 'keyup');
+  panelKey(a, 'd');
+  await wait(() => a.sessions[0].stopped, 'voice did not stop');
+  assert.equal(a.$('count').textContent, '0');
+  assert.ok(!explanation(a));
+  a.sessions[0].say('Voice comment only.', true);
+  a.sessions[0].onend();
+  await wait(() => savedNotes(a).length === 1, 'voice comment lost');
+  assert.equal(savedNotes(a)[0].text, 'Voice comment only.');
+  assert.equal(savedNotes(a)[0].reaction, undefined);
+});
+
 test('integrated • Shift and Space record the paragraph without losing sentence hover', async (t) => {
   const a = await setup(t),
     $ = a.$;

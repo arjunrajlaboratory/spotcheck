@@ -1,3 +1,5 @@
+import type { ReactionKey } from './reactions.js';
+
 // All review data is serializable. UI elements and speech inputs stay in their host.
 /** UTF-16 offsets relative to the target and optional end block. The end is exclusive. */
 export interface SpotCheckSpan {
@@ -16,12 +18,15 @@ export interface SpotCheckTarget {
   /** The one-based ordinal of a sentence within this block. */
   sentence?: number;
   context?: string;
+  /** Optional plain-text explanation supplied by the report author. */
+  guide?: string;
 }
 
 export interface SpotCheckNote {
   id: string;
   text: string;
   target: SpotCheckTarget;
+  reaction?: ReactionKey;
 }
 
 export interface SpotCheckDocument {

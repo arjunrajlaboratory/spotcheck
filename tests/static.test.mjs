@@ -77,7 +77,9 @@ test('static • the CLI refuses existing paths, invalid UTF-8 and accidental do
     source = join(dir, 'draft.html'),
     copy = join(dir, 'draft-review.html');
   const run = (...args) =>
-    spawnSync(process.execPath, ['packages/web/bin/spotcheck-embed.mjs', ...args], { encoding: 'utf8' });
+    spawnSync(process.execPath, ['packages/web/bin/spotcheck-embed.mjs', ...args], {
+      encoding: 'utf8',
+    });
   writeFileSync(source, report);
   assert.equal(run(source).status, 0);
   assert.equal(readFileSync(copy, 'utf8'), embedReview(report));
@@ -110,7 +112,10 @@ test('static • the local converter treats submitted HTML as inert text and emi
     d = w.document;
   t.after(() => w.close());
   const draft = report + '<script>window.reportRan=true;</script>';
-  const file = { name: 'research.html', arrayBuffer: async () => new TextEncoder().encode(draft).buffer };
+  const file = {
+    name: 'research.html',
+    arrayBuffer: async () => new TextEncoder().encode(draft).buffer,
+  };
   const e = new w.Event('drop', { bubbles: true, cancelable: true });
   Object.defineProperty(e, 'dataTransfer', { value: { files: [file] } });
   w.dispatchEvent(e);
@@ -123,6 +128,62 @@ test('static • the local converter treats submitted HTML as inert text and emi
 
 test('static • a previously embedded 1.2 report cannot acquire a second reviewer', () => {
   const existing = '<script data-glance-embed="1">/* old reviewer */</script>';
-  assert.throws(() => embedReview(report.replace('</body></html>', existing + '</body></html>')), /already/);
+  assert.throws(
+    () => embedReview(report.replace('</body></html>', existing + '</body></html>')),
+    /already/
+  );
   assert.match(embedReview(report), /data-spotcheck-embed="1"/);
+});
+
+test('static • a pinned phrase in a local report supports one-tap reactions and a read-only explanation', async (t) => {
+  const errors = [];
+  const dom = new JSDOM(embedReview(report), {
+    url: 'file:///draft.html',
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+    virtualConsole: new VirtualConsole().on('jsdomError', (e) => errors.push(e)),
+    beforeParse(w) {
+      w.structuredClone = structuredClone;
+      w.fetch = () => {
+        errors.push('unexpected request');
+        throw Error('offline');
+      };
+      w.HTMLDialogElement.prototype.showModal = function () {
+        this.open = true;
+      };
+      w.HTMLDialogElement.prototype.close = function () {
+        this.open = false;
+        this.dispatchEvent(new w.Event('close'));
+      };
+      w.Range.prototype.getBoundingClientRect = () => new w.DOMRect(12, 22, 80, 13);
+      w.Range.prototype.getClientRects = function () {
+        return [this.getBoundingClientRect()];
+      };
+    },
+  });
+  const w = dom.window,
+    d = w.document;
+  t.after(() => w.close());
+  const wait = () => new Promise((done) => w.requestAnimationFrame(done));
+  await wait();
+  d.querySelector('#target').setAttribute(
+    'data-spotcheck-explanation',
+    'This explanation ships in the HTML.'
+  );
+  const range = d.createRange();
+  range.selectNodeContents(d.querySelector('#target em'));
+  w.getSelection().addRange(range);
+  d.querySelector('[data-spotcheck-launcher]').shadowRoot.querySelector('button').click();
+  const panel = d.querySelector('[data-spotcheck-panel]').shadowRoot;
+  assert.equal(panel.querySelector('#quote').textContent, 'short');
+  panel.querySelector('[data-key="f"]').click();
+  assert.equal(panel.querySelector('article q').textContent, 'short');
+  panel.querySelector('#explain').click();
+  const host = panel.querySelector('[data-spotcheck-explanation]');
+  assert.match(host.shadowRoot.textContent, /This explanation ships in the HTML/);
+  d.body.classList.add('presenting');
+  await wait();
+  assert.equal(panel.querySelector('[data-spotcheck-explanation]'), null);
+  assert.equal(panel.querySelectorAll('article').length, 1);
+  assert.deepEqual(errors, []);
 });

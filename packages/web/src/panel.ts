@@ -27,6 +27,7 @@ button.primary:enabled:hover{background:#005345}
 article{padding:10px 12px;background:#fff;border:1px solid var(--rule);border-radius:10px;overflow-wrap:anywhere}
 article + article{margin-top:8px}
 article p{font-size:15px;margin:5px 0 0;white-space:pre-wrap}
+article strong{display:inline-block;color:var(--sea);font-size:13px}
 article button{padding:0;background:transparent;border:0;color:var(--muted);font-size:12px}
 article button:first-child{text-align:left;flex:1;min-width:0;color:var(--sea);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 article q{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:15px/1.35 Georgia,serif;color:var(--muted);margin:5px 0}
@@ -44,12 +45,26 @@ textarea{background:white;border:1px solid #c6d9d0;border-radius:9px;width:100%;
 #message:not(:empty){padding:9px 15px;background:#eff6f1;color:#225246}
 #message.hot{color:#9b311e;background:#fff1e9}
 #actions{margin-top:9px}
+#quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
+#quick button,#explain{display:flex;align-items:center;justify-content:center;gap:5px}
+#quick button{padding:6px 2px}
+kbd{font:600 11px/1.45 system-ui,sans-serif;color:var(--muted);background:#f2f6f4;border-radius:4px;min-width:17px}
+@media (pointer:coarse),(max-width:345px){kbd{display:none}#quick button,#explain,#dictate{min-height:42px}}
 .fill{flex:1}
 footer{padding:12px 15px;border-top:1px solid var(--rule)}
 footer button{font-size:14px;padding:9px}
 #copy{flex:1}
 @media print{:host{display:none!important}}
-@media (max-width:760px){:host(:not([data-paused])){inset:auto 10px 10px auto;width:calc(100vw - 20px)}section{max-height:46dvh}#list{max-height:124px}}
+@media (max-width:760px){
+  :host(:not([data-paused])){inset:auto 10px 10px auto;width:calc(100vw - 20px)}
+  section{max-height:46dvh}
+  #contents{display:flex;flex-direction:column}
+  #compose{padding:9px 12px}
+  #list{max-height:124px;order:1}
+  footer{order:2}
+  blockquote{max-height:46px;margin-bottom:8px}
+  textarea{font-size:16px}
+}
 #config{background:#f5f9f7;border-top:1px solid var(--rule)}
 #config label{display:block;margin-bottom:10px}
 #config small{margin:3px 0 0 23px}
@@ -75,9 +90,10 @@ input{accent-color:var(--sea)}
 <blockquote id="quote">Hover over text or a figure. Drag to select exact words.</blockquote>
 <textarea id="note" rows="1" placeholder="More of a comment than a question…" aria-label="Comment"></textarea>
 <div class="row" id="actions">
-<button id="dictate" class="tint">Dictate</button><span class="fill"></span>
+<button id="dictate" class="tint">Dictate</button><button id="explain" aria-keyshortcuts="E" aria-haspopup="dialog">Explain <kbd aria-hidden="true">E</kbd></button><span class="fill"></span>
 <button id="cancel" hidden>Cancel</button><button id="save" hidden class="primary">Save</button>
 </div>
+<div id="quick" role="group" aria-label="Quick reactions"></div>
 <div id="hint">Hold Space to talk · N to type · Shift + Space for the paragraph</div>
 </div>
 <div id="message" role="status"></div>
@@ -118,6 +134,8 @@ export function mountPanel() {
     quote: get('quote'),
     note: get<HTMLTextAreaElement>('note'),
     dictate: btn('dictate'),
+    explain: btn('explain'),
+    quick: get('quick'),
     cancel: btn('cancel'),
     save: btn('save'),
     hint: get('hint'),

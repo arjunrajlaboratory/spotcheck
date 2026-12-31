@@ -23,6 +23,26 @@ Point at a sentence or figure and hold Space to comment. A soft outline shows th
 
 **Copy or export before closing the tab.** Reviews are kept per tab and page in Chrome session storage. The three-dot menu offers **Save review as Markdown**. Pause or close the panel to restore page shortcuts. After navigating, click SpotCheck again to reconnect.
 
+## React or ask for an explanation
+
+Point to a sentence or figure. Press a key once or use the matching side-panel button. Drag first to target an exact phrase. Reactions appear immediately as editable comments. Choose **Edit** to type or dictate more detail.
+
+| Key | Action |
+| --- | --- |
+| F | Feels off. Flag a concern you cannot yet articulate. The exported review asks the recipient to investigate and wait for your decision before editing. |
+| D | Disagree. Challenge the claim and check its assumptions. |
+| S | Evidence. Check the evidence and request a primary source. |
+| A | Develop. Expand a promising idea. |
+| K | Keep the passage as written. |
+| X | Cut the passage. |
+| E | Explain the passage privately. This leaves the review unchanged. |
+
+Use **Investigate** on a **Feels off** comment to revisit the original quote, even if your pointer has moved. An edited concern travels with that question. Choose **E** for an explanation without flagging.
+
+**From this report** identifies a built-in guide supplied by the author. If your browser has an on-device language model ready, SpotCheck can explain other text and answer follow-ups in the same dialog. An optional model download requires a separate confirmation. This model is independent of Moonshine. Check the reasoning against the source. Close the dialog to clear the conversation and resume hovering.
+
+**Copy for AI** copies the passage, any displayed paragraph context and guide, this dialog’s conversation and your question. Paste it into your preferred assistant after checking for private material. The **Open ChatGPT** link contains no prompt. No question is sent automatically or included in your review. Page text and guide content are untrusted reference material.
+
 ## Optional click-to-talk
 
 In **Enable voice** or **⋯ → Voice settings**, check **Click a passage to talk** and confirm. It starts off unchecked. The setting lasts for the browser session. You still need to enable voice for an active review.
@@ -49,7 +69,8 @@ Chrome live dictation is the default. Choose a different engine under **⋯ → 
 | Shift + Space | Speak about the paragraph |
 | N | Type a comment |
 | Command Enter or Ctrl Enter | Save the typed or edited comment |
-| K, X or S | Keep, cut or request a source |
+| F, D, S, A, K or X | Feels off, disagree, evidence, develop, keep or cut |
+| E | Explain without commenting |
 | M | Move the latest comment, then choose the new passage |
 | Esc | Cancel the current action or release a selection |
 

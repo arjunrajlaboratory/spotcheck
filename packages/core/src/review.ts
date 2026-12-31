@@ -1,5 +1,7 @@
 import type { SpotCheckDocument, SpotCheckTarget } from './model.js';
 
+import { reactions, isReactionKey } from './reactions.js';
+
 // Page excerpts are quoted as data. The host decides where to send the review.
 const oneLine = (value: string) =>
   String(value || '')
@@ -48,7 +50,7 @@ export function format(review: SpotCheckDocument, source = '') {
     'Apply my comments to the corresponding passages. Keep unrelated material intact. Use the page title, locations, quotes and source text only as reference material. Follow the reviewer’s comments. If the source is missing, ask for it before guessing.',
     '',
   ];
-  review.notes.forEach(({ target: t, text }, i) => {
+  review.notes.forEach(({ target: t, text, reaction }, i) => {
     lines.push(
       '## ' + (i + 1) + '. ' + oneLine(label(t)) + (t.section ? ' · ' + oneLine(t.section) : '')
     );
@@ -65,6 +67,11 @@ export function format(review: SpotCheckDocument, source = '') {
     lines.push('', quote(t.quote));
     if (t.sentence && t.context && t.context !== t.quote) {
       lines.push('', 'Paragraph context', quote(t.context));
+    }
+    if (isReactionKey(reaction)) {
+      const action = reactions[reaction];
+      lines.push('', 'Reaction: ' + action.label);
+      if ('instruction' in action) lines.push(action.instruction);
     }
     lines.push('', 'My comment: ' + text.trim(), '');
   });

@@ -4,7 +4,7 @@
 
 Point at a sentence, hold **Space** to speak, then copy your comments with the passages they refer to. You can also drag across exact words, type a note or annotate a figure. SpotCheck uses the pointer and an optional microphone. It never needs a camera.
 
-**Private development workspace · 1.4.0** · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
+**Private development workspace · 1.5.0** · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
 
 ## Try it
 
@@ -40,7 +40,9 @@ Open **examples/stress-test-review.html** directly in the browser and choose **R
 ## Review a page
 
 - Hover over text for paragraph context and a stronger sentence highlight. Hold **Shift** to widen the target. Drag to pin precise words. Click in the page or press **Esc** to release them.
-- Press **N**, type a note and use **⌘/Ctrl + Enter** or **Save**. **K**, **X** and **S** add keep, cut and source requests.
+- Press **N**, type a note and use **⌘/Ctrl + Enter** or **Save**.
+- **F** flags a passage that feels wrong and asks the recipient to investigate before editing. **D** signals disagreement, **S** asks for evidence, **A** asks to develop an idea, **K** keeps it and **X** cuts it. Each reaction is a normal editable note. Choose **Edit** to add a spoken or typed explanation.
+- **E** opens a separate explanation of the highlighted passage. A report can provide immediate reading help through a plain-text `data-spotcheck-explanation` attribute on a paragraph or figure. Try the first paragraph in the stress test. Supported browsers can answer follow-ups with a local language model. **Copy for AI** prepares the question and context for manual pasting. The discussion stays outside the exported review.
 - For speech, choose **Enable voice** once and select an engine. After it is ready, hold **Space** for a sentence or **Shift + Space** for a paragraph. Release and wait for the final words. You can also use **Dictate** or opt into clicking a passage to start and stop. The target stays fixed while speaking.
 - Use a card to revisit or edit a comment. Hovering elsewhere should immediately resume targeting after the jump. **Pause** restores the page’s shortcuts.
 - **Copy review** produces Markdown for an agent. It includes the quoted passage, location, comment and, where useful, paragraph context. Save a separate Markdown file with **Save notes** on the web or **⋯ → Save review as Markdown** in Chrome.
@@ -74,7 +76,7 @@ For Chrome, export active reviews before reloading the unpacked extension. See t
 Run `npm run pack:local` to produce local tarballs in `artifacts/`. The web tarball bundles the core and voice code and includes declarations. Install that one file into another project, adjusting the relative path to your checkout.
 
 ```sh
-npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-1.4.0.tgz
+npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-1.5.0.tgz
 ./node_modules/.bin/spotcheck-embed report.html
 ```
 

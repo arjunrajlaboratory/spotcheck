@@ -127,6 +127,8 @@ test('page • trusted input guard and disconnect cleanup', async (t) => {
   a.key(' ');
   a.key(' ', 'keyup');
   a.key('m');
+  a.key('f');
+  a.key('e');
   assert.equal(a.latest('key'), undefined);
   assert.equal(a.target(), null);
   a.port.onDisconnect.emit();
@@ -185,6 +187,62 @@ test('page • lock, release on blur, filtering, and resuming after jump', (t) =
   assert.ok(a.key(' '));
   a.pointer('#one');
   assert.equal(a.messages.length, n);
+});
+
+test('page • reactions and Explain only run on an active passage outside controls', (t) => {
+  const a = setup(t);
+  const commands = ['f', 'd', 's', 'a', 'k', 'x', 'e'];
+  const actions = () => a.messages.filter((m) => m.type === 'key');
+  for (const key of commands) assert.ok(a.key(key));
+  a.pointer('#one');
+  for (const key of commands) {
+    for (const where of ['input', 'button', '[contenteditable]'])
+      assert.ok(a.key(key, 'keydown', where));
+    for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey', 'isComposing'])
+      assert.ok(a.key(key, 'keydown', 'body', { [modifier]: true }));
+    a.key(key, 'keydown', 'body', { repeat: true });
+  }
+  a.send('state', { locked: true, voice: true });
+  for (const key of commands) a.key(key);
+  a.send('state', { locked: false, moving: true });
+  a.pointer('#two');
+  for (const key of commands) a.key(key);
+  assert.deepEqual(actions(), []);
+  a.send('state', { locked: false, moving: false });
+  a.sentence();
+  const pinned = a.target();
+  a.pointer('#three');
+  for (const key of commands) {
+    assert.equal(a.key(key), false);
+    a.key(key, 'keydown', 'body', { repeat: true });
+    a.key(key, 'keyup');
+  }
+  assert.deepEqual(
+    actions().map((message) => message.key),
+    commands
+  );
+  for (const message of actions()) assert.deepEqual(message.target, pinned);
+  assert.equal(pinned.quote, 'Twice as many survived.');
+  assert.deepEqual(pinned.span, { start: 8, end: 31 });
+});
+
+test('page • a guide travels only with its own passage, never across a multi-block selection', (t) => {
+  const a = setup(t);
+  const first = a.el('#one');
+  first.setAttribute('data-spotcheck-explanation', 'An explanation of paragraph one.');
+  a.pointer('#one');
+  a.key('e');
+  assert.equal(a.latest('key').target.guide, 'An explanation of paragraph one.');
+  a.pointer('#one', 'pointerdown', 1);
+  const range = a.d.createRange();
+  range.setStart(first.firstChild, 0);
+  range.setEnd(a.el('#two').firstChild, 7);
+  a.d.getSelection().addRange(range);
+  a.pointer('#two', 'pointerup');
+  a.key('e');
+  const target = a.latest('key').target;
+  assert.equal(target.span.endPath, '#two');
+  assert.equal(target.guide, undefined);
 });
 
 test('page • selected words, marks, scroll positions, click release, stale note', async (t) => {

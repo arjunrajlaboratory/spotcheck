@@ -32,6 +32,13 @@ function browser(t) {
   const requests = [];
   Object.defineProperty(w, 'crypto', { value: webcrypto });
   w.structuredClone = structuredClone;
+  w.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  w.HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new w.Event('close'));
+  };
   w.TextEncoder = TextEncoder;
   w.CSS = { escape: (value) => value };
   w.navigator.clipboard = {
@@ -198,4 +205,248 @@ test('web • new and older report attributes preserve exclusions and named bloc
   assert.equal(notes.length, 1);
   assert.equal(notes[0].target.label, 'Observation 1');
   assert.equal(notes[0].target.quote, 'A second observation.');
+});
+
+test('web • reaction keys and buttons save one anchored judgment, editable without losing its type', async (t) => {
+  const a = browser(t);
+  const review = a.enableReview({ root: a.find('article') });
+  const panel = a.panel();
+  const buttons = [...panel.querySelectorAll('#quick button')];
+  assert.equal(buttons.length, 6);
+  assert.ok(buttons.every((button) => button.disabled));
+  assert.ok(panel.querySelector('#explain').disabled);
+  await a.hover('#one');
+  assert.ok(a.key('f', '#field'));
+  for (const modifier of ['repeat', 'ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'isComposing']) {
+    a.d.body.dispatchEvent(
+      new a.w.KeyboardEvent('keydown', { key: 'f', bubbles: true, cancelable: true, [modifier]: true })
+    );
+  }
+  assert.equal(review.getReview().notes.length, 0);
+  a.key('f');
+  const first = review.getReview().notes[0];
+  assert.equal(first.reaction, 'f');
+  assert.equal(first.target.quote, 'The result is promising.');
+  assert.match(first.text, /something feels wrong/i);
+  assert.match(review.toMarkdown(), /Investigate before editing/i);
+  assert.equal(panel.querySelector('article strong').textContent, 'Feels off');
+
+  const edit = [...panel.querySelectorAll('article button')].find(
+    (button) => button.textContent === 'Edit'
+  );
+  edit.click();
+  assert.ok(panel.querySelector('#quick').hidden);
+  assert.ok(panel.querySelector('#explain').hidden);
+  const note = panel.querySelector('#note');
+  note.value = 'Check the comparison.';
+  await a.hover('#two');
+  a.key('d');
+  a.key('e');
+  assert.equal(panel.querySelector('[data-spotcheck-explanation]'), null);
+  assert.equal(review.getReview().notes.length, 1);
+  panel.querySelector('#save').click();
+  assert.deepEqual(review.getReview().notes[0], { ...first, text: 'Check the comparison.' });
+
+  await a.hover('#two');
+  a.key('d');
+  a.key('a');
+  for (const key of ['s', 'k', 'x']) panel.querySelector('[data-key="' + key + '"]').click();
+  const notes = review.getReview().notes;
+  assert.equal(notes.map((n) => n.reaction).join(''), 'fdaskx');
+  assert.ok(notes.slice(1).every((note) => note.target.quote === 'A second observation.'));
+  assert.match(review.toMarkdown(), /Reaction: Feels off/);
+  assert.match(review.toMarkdown(), /Check the comparison/);
+});
+
+test('web • Explain locks the passage without sending, copying or saving and closes on lifecycle changes', async (t) => {
+  const a = browser(t);
+  const changes = [];
+  const requests = [];
+  a.w.fetch = (...args) => {
+    requests.push(args);
+    throw Error('Unexpected fetch');
+  };
+  a.find('#one').setAttribute(
+    'data-spotcheck-explanation',
+    'A prepared example <b>from the author</b>.'
+  );
+  const review = a.enableReview({ root: a.find('article'), onChange: (s) => changes.push(s) });
+  const panel = a.panel();
+  const explanation = () => panel.querySelector('[data-spotcheck-explanation]')?.shadowRoot;
+  await a.hover('#one');
+  a.key('e');
+  assert.ok(explanation()?.querySelector('dialog[open]'));
+  assert.match(explanation().textContent, /A prepared example/);
+  assert.equal(explanation().querySelector('.reply b'), null);
+  await a.hover('#two');
+  a.key('f');
+  assert.equal(panel.querySelector('#quote').textContent, 'The result is promising.');
+  assert.equal(changes.length, 0);
+  explanation()
+    .querySelector('textarea')
+    .dispatchEvent(
+      new a.w.KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      })
+    );
+  assert.equal(explanation(), undefined);
+  await a.hover('#two');
+  assert.equal(panel.querySelector('#quote').textContent, 'A second observation.');
+  a.key('e');
+  assert.ok(explanation());
+  review.pause();
+  assert.equal(explanation(), undefined);
+  review.resume();
+  await a.hover('#two');
+  panel.querySelector('#explain').click();
+  assert.ok(explanation());
+  a.w.history.pushState({}, '', '/another-page');
+  a.w.dispatchEvent(new a.w.PopStateEvent('popstate'));
+  await a.settle();
+  assert.equal(explanation(), undefined);
+  await a.hover('#one');
+  a.key('e');
+  assert.ok(explanation());
+  review.destroy();
+  assert.equal(explanation(), undefined);
+  assert.deepEqual(changes, []);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(a.copied, []);
+});
+
+function openReader(a) {
+  a.key('e');
+  const root = a.panel().querySelector('[data-spotcheck-explanation]').shadowRoot;
+  const [ask, copy] = root.querySelectorAll('main button');
+  return {
+    root,
+    ask,
+    copy,
+    field: root.querySelector('textarea'),
+    close: root.querySelector('header button'),
+  };
+}
+test('explanation • on-device dialogue is scoped to one passage and can recover after a failed follow-up', async (t) => {
+  const a = browser(t);
+  let opened = 0,
+    ended = 0;
+  const prompts = [];
+  a.w.LanguageModel = {
+    availability: async () => 'available',
+    create: async () => {
+      opened++;
+      return {
+        async prompt(q) {
+          prompts.push(q);
+          if (prompts.length === 3) throw Error('session lost');
+          return '<strong>Example ' + prompts.length + '</strong>';
+        },
+        destroy() {
+          ended++;
+        },
+      };
+    },
+  };
+  const handle = a.enableReview();
+  await a.hover('#one');
+  const { root, ask, field, close, copy } = openReader(a);
+  await a.settle();
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /The result is promising/);
+  assert.doesNotMatch(prompts[0], /Private sidebar|second observation|example.test/);
+  assert.equal(root.querySelector('strong'), null);
+  assert.equal(a.copied.length, 0);
+  field.value = 'Show me a concrete example.';
+  ask.click();
+  await a.settle();
+  assert.equal(opened, 1);
+  assert.equal(prompts[1], 'Show me a concrete example.');
+  field.value = 'Can you explain the missing step?';
+  ask.click();
+  await a.settle();
+  assert.match(root.querySelector('#status').textContent, /retry/i);
+  assert.equal(field.value, prompts[2]);
+  ask.click();
+  await a.settle();
+  assert.equal(opened, 2);
+  assert.match(prompts[3], /The result is promising/);
+  assert.match(prompts[3], /Example 2/);
+  assert.match(prompts[3], /missing step/);
+  copy.click();
+  await a.settle();
+  assert.match(a.copied[0], /Example 4/);
+  assert.match(a.copied[0], /concrete example/);
+  assert.equal(root.querySelector('a').href, 'https://chatgpt.com/');
+  assert.match(root.querySelector('a').rel, /noreferrer/);
+  close.click();
+  assert.equal(ended, 2);
+  await a.hover('#two');
+  openReader(a);
+  await a.settle();
+  assert.equal(opened, 3);
+  assert.doesNotMatch(prompts[4], /promising|Show me a concrete example\.|Example 4|missing step\?/);
+  assert.match(prompts[4], /second observation/);
+  assert.equal(handle.getReview().notes.length, 0);
+});
+test('explanation • an optional model download requires a click and teardown cancels delayed setup', async (t) => {
+  const a = browser(t);
+  let starts = 0,
+    resolve,
+    signal,
+    destroyed = false;
+  a.w.LanguageModel = {
+    availability: async () => 'downloadable',
+    create(opts) {
+      starts++;
+      signal = opts.signal;
+      return new Promise((done) => {
+        resolve = done;
+      });
+    },
+  };
+  a.enableReview();
+  await a.hover('#one');
+  const { ask, close } = openReader(a);
+  await a.settle();
+  assert.equal(starts, 0);
+  assert.match(ask.textContent, /download/i);
+  ask.click();
+  assert.equal(starts, 1);
+  close.click();
+  assert.equal(signal.aborted, true);
+  resolve({
+    destroy() {
+      destroyed = true;
+    },
+  });
+  await a.settle();
+  assert.equal(destroyed, true);
+  assert.equal(a.copied.length, 0);
+});
+test('explanation • without local AI, clipboard denial keeps a selectable prompt and never shares other notes', async (t) => {
+  const a = browser(t);
+  a.w.navigator.clipboard.writeText = async () => {
+    throw Error('denied');
+  };
+  a.enableReview();
+  await a.hover('#two');
+  a.key('f');
+  await a.hover('#one');
+  const { ask, copy, field, root } = openReader(a);
+  assert.equal(ask.hidden, true);
+  assert.equal(root.querySelector('a').hidden, true);
+  field.value = 'Why is this encouraging?';
+  copy.click();
+  await a.settle();
+  const manual = root.querySelector('textarea[readonly]');
+  assert.equal(manual.hidden, false);
+  assert.match(manual.value, /Why is this encouraging/);
+  assert.match(manual.value, /result is promising/);
+  assert.doesNotMatch(manual.value, /second observation|feels wrong|Private sidebar/);
+  field.dispatchEvent(new a.w.Event('input'));
+  assert.equal(manual.hidden, true);
+  assert.equal(root.querySelector('a').hidden, true);
 });
