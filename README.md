@@ -4,7 +4,7 @@
 
 Point at a sentence, hold **Space** to speak, then copy your comments with the passages they refer to. You can also drag across exact words, type a note or annotate a figure. SpotCheck uses the pointer and an optional microphone. It never needs a camera.
 
-**Private development workspace · 1.7.0** · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
+**Version 0.1.0** · [MIT license](LICENSE) · [Live walkthrough and adversarial cases](docs/LIVE_TESTS.md) · [Microphone tests](docs/VOICE_TESTS.md) · [Chrome guide](apps/chrome/README.md)
 
 ## Key points
 
@@ -71,9 +71,11 @@ The recipient opens the copy in an ordinary browser with JavaScript enabled. No 
 
 For reports with `#sci-report-runtime`, SpotCheck scopes review to `main#main` when present. It yields keyboard control while the body has the `presenting` class. Leaving the deck resumes a previously active review. Refresh your review copy whenever the original report changes.
 
-## Updating from 1.2
+## Updating from earlier private builds
 
-The project previously used the name Glance. A Git checkout keeps its history. Update the remote with `git remote set-url origin https://github.com/arjunrajlaboratory/spotcheck.git`, pull the latest main branch and run `npm ci && npm test`. Reinstall the renamed local package and update your imports, script tags and CLI commands using the examples below. The browser global is now `SpotCheck`.
+Version 0.1.0 starts a new version sequence after the private 1.x builds. The Git history was cleaned before this release. If you have an older clone, save your local changes, clone the repository into a new folder and reapply your changes there. Merging the older history back would undo that cleanup.
+
+The project previously used the name Glance. Reinstall the local package and update any Glance imports, script tags and CLI commands using the examples below. The browser global is now `SpotCheck`.
 
 Existing self-contained HTML copies keep their embedded version. Make a fresh copy from the **original** report to update. The converter refuses to add a second reviewer. Existing ignore markers and custom block labels still work. For new documents, use `data-spotcheck-ignore` to exclude an element or `data-spotcheck-block="Figure"` to group content into a named target.
 
@@ -84,7 +86,7 @@ For Chrome, export active reviews before reloading the unpacked extension. See t
 Run `npm run pack:local` to produce local tarballs in `artifacts/`. The web tarball bundles the core and voice code and includes declarations. Install that one file into another project, adjusting the relative path to your checkout.
 
 ```sh
-npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-1.7.0.tgz
+npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-0.1.0.tgz
 ./node_modules/.bin/spotcheck-embed report.html
 ```
 
@@ -133,3 +135,7 @@ The extension defaults to live Chrome dictation. In **⋯ → Voice settings** y
 Live US English recognition uses the browser’s Web Speech implementation. **On-device** depends on browser support and an installed language pack. **Browser default** or **Chrome default** may send audio to the browser's speech service. Voice needs permission and may be unavailable for local files. Try a local server or type instead. The ready microphone can remain connected between comments. Click **Voice ready** to disconnect. SpotCheck has no audio archive, backend or agent integration that transmits your review.
 
 Targets are best-effort snapshots of ordinary top-level HTML. Dynamic replacement, custom controls, nested frames, shadow trees, PDFs and canvas-based editors can limit targeting. This version does not create Google Docs comments. Check the original quote when the page changes. Use the [live test plan](docs/LIVE_TESTS.md) before distributing a new build.
+
+## License
+
+SpotCheck is available under the [MIT License](LICENSE). The Chrome build includes third-party code and model files under their own terms. Their licenses and notices ship in the extension’s `local-v1/` directory.

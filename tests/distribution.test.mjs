@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
+import { embedReview } from '@arjunrajlaboratory/spotcheck/embed';
 
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
@@ -59,4 +60,27 @@ test('distribution • private web package exposes its CLI and script under the 
   for (const path of [pkg.bin['spotcheck-embed'], pkg.exports['./global']]) {
     assert.ok(readFileSync(join('packages/web', path)).length > 0);
   }
+});
+
+test('distribution • package metadata and portable builds carry the SpotCheck license', () => {
+  const root = json('package.json');
+  const lock = json('package-lock.json');
+  const license = readFileSync('LICENSE', 'utf8').trim();
+  assert.match(license, /^MIT License/);
+  assert.equal(lock.version, root.version);
+  for (const dir of ['', 'packages/core', 'packages/voice', 'packages/web', 'apps/chrome']) {
+    const pkg = json(join(dir, 'package.json'));
+    assert.equal(pkg.version, root.version);
+    assert.equal(pkg.license, 'MIT');
+    assert.equal(lock.packages[dir].version, pkg.version);
+    assert.equal(lock.packages[dir].license, pkg.license);
+    if (dir) assert.equal(readFileSync(join(dir, 'dist/LICENSE'), 'utf8').trim(), license);
+  }
+  assert.equal(json('apps/chrome/dist/manifest.json').version, root.version);
+  for (const file of ['apps/static/dist/SpotCheck-Static.html', 'packages/web/dist/spotcheck.global.js'])
+    assert.ok(readFileSync(file, 'utf8').includes(license), file);
+  assert.ok(embedReview('<body>Example</body>').includes(license));
+  for (const notice of ['moonshine-LICENSE.txt', 'transformers-LICENSE.txt',
+    'onnxruntime-LICENSE.txt', 'onnxruntime-ThirdPartyNotices.txt'])
+    assert.ok(statSync(join('apps/chrome/dist/local-v1', notice)).size > 0, notice);
 });

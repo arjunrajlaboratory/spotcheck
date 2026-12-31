@@ -2,7 +2,7 @@
 
 A useful key point is a place where the reader’s judgment could change what happens next. In a report about shorter review times, a statistician might decide which comparison is fair. A team lead might decide whether to shift work. They need different passages, explanations and questions from the same report.
 
-**SpotCheck 1.7** reads prepared annotations from HTML. **Mycelium integration** is a proposed authoring step. The report-writing agent can use the optional reader brief while it has access to the evidence. Browsing the prepared points works offline, requires no model and sends nothing to an AI.
+**SpotCheck 0.1.0** reads prepared annotations from HTML. **Mycelium integration** is a proposed authoring step. The report-writing agent can use the optional reader brief while it has access to the evidence. Browsing the prepared points works offline, requires no model and sends nothing to an AI.
 
 ## Try it
 

@@ -1,9 +1,9 @@
 {
   "name": "@arjunrajlaboratory/spotcheck-voice",
-  "version": "1.7.0",
+  "version": "0.1.0",
   "description": "Push-to-talk dictation with late transcript handling and optional on-device recognition.",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "files": [
     "dist",

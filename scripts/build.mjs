@@ -8,8 +8,12 @@ process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const workspaces = ['packages/core', 'packages/voice', 'packages/web', 'apps/chrome'];
 const root = json('package.json');
+const license = readFileSync('LICENSE', 'utf8').trim();
+// Portable scripts and review copies can be shared without the package.
+const banner = { js: '/*!\n' + license + '\n*/' };
 for (const path of ['.', ...workspaces]) {
   const p = json(path + '/package.json');
+  if (p.license !== 'MIT') throw Error('Check license in ' + path);
   if (p.private !== true || p.version !== root.version)
     throw Error('Check private status and version in ' + path);
 }
@@ -23,6 +27,7 @@ execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconf
 for (const dir of [...workspaces.map((w) => w + '/dist'), 'apps/static/dist', '.test-build']) {
   rmSync(dir, { force: true, recursive: true });
   mkdirSync(dir, { recursive: true });
+  if (dir.endsWith('/dist')) cpSync('LICENSE', join(dir, 'LICENSE'));
 }
 const defaults = {
   bundle: true,
@@ -59,6 +64,7 @@ for (const dep of ['core', 'voice'])
 // and the offline file picker. Never fetch assets in the recipient's browser.
 const embedded = {
   ...defaults,
+  banner,
   minify: true,
   charset: 'ascii',
   write: false,
@@ -87,6 +93,7 @@ await build({
   entryPoints: [web + '/src/index.ts'],
   format: 'iife',
   globalName: 'SpotCheck',
+  banner,
   outfile: web + '/dist/spotcheck.global.js',
 });
 cpSync(chrome + '/static', chrome + '/dist', { recursive: true });

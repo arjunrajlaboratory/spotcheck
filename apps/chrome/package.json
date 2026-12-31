@@ -1,9 +1,9 @@
 {
   "name": "@arjunrajlaboratory/spotcheck-chrome",
-  "version": "1.7.0",
+  "version": "0.1.0",
   "description": "SpotCheck — Point and Speak",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "devDependencies": {
     "@arjunrajlaboratory/spotcheck-core": "file:../../packages/core",
