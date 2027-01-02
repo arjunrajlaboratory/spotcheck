@@ -51,11 +51,13 @@ test('distribution • Chrome ships the local worker, runtime and model without 
   }
 });
 
-test('distribution • private web package exposes its CLI and script under the current name', () => {
+test('distribution • public web package exposes its CLI and script under the current name', () => {
   const pkg = json('packages/web/package.json');
   assert.equal(pkg.name, '@arjunrajlaboratory/spotcheck');
-  assert.equal(pkg.private, true);
-  assert.equal(pkg.bin['spotcheck-embed'], './bin/spotcheck-embed.mjs');
+  assert.equal(pkg.private, undefined);
+  assert.equal(pkg.publishConfig.access, 'public');
+  // npm publish drops a bin path that starts with './'.
+  assert.equal(pkg.bin['spotcheck-embed'], 'bin/spotcheck-embed.mjs');
   assert.equal(pkg.exports['./global'], './dist/spotcheck.global.js');
   for (const path of [pkg.bin['spotcheck-embed'], pkg.exports['./global']]) {
     assert.ok(readFileSync(join('packages/web', path)).length > 0);

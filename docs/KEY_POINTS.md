@@ -12,7 +12,7 @@ Choose a reader view if available. Start **Key points** and step through the rep
 
 ## Try an existing report before integrating Mycelium
 
-Give the report-writing agent the original HTML, this guide and the private web package. Include an optional reader brief in your message, using only information the agent is authorized to see. For a first run, ask it to do the following.
+Give the report-writing agent the original HTML, this guide and the web package. Include an optional reader brief in your message, using only information the agent is authorized to see. For a first run, ask it to do the following.
 
 > Prepare a separate SpotCheck review copy for me using the instructions below. My decision is [decision]. I already know [background]. The part I am least sure about is [uncertainty]. Use only the supplied report and evidence. Return an annotated HTML copy and a review-enabled HTML copy. Leave the original unchanged and keep my brief out of both files. Tell me which decisions you picked and what evidence supports each summary.
 

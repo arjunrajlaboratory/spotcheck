@@ -81,14 +81,21 @@ Existing self-contained HTML copies keep their embedded version. Make a fresh co
 
 For Chrome, export active reviews before reloading the unpacked extension. See the [update instructions](apps/chrome/README.md#install-once). The existing Option/Alt + Shift + G shortcut stays the same.
 
-## Use the package privately
+## Use the package
 
-Run `npm run pack:local` to produce local tarballs in `artifacts/`. The web tarball bundles the core and voice code and includes declarations. Install that one file into another project, adjusting the relative path to your checkout.
+Install the command globally to make review copies anywhere, or add the package to a project to import it.
 
 ```sh
-npm install --offline ../spotcheck/artifacts/arjunrajlaboratory-spotcheck-0.1.0.tgz
-./node_modules/.bin/spotcheck-embed report.html
+npm install -g @arjunrajlaboratory/spotcheck
+spotcheck-embed report.html
 ```
+
+```sh
+npm install @arjunrajlaboratory/spotcheck
+npx spotcheck-embed report.html
+```
+
+To try an unpublished build, run `npm run pack:local` and install `artifacts/arjunrajlaboratory-spotcheck-0.1.0.tgz`. That file bundles the core and voice code and includes declarations.
 
 ```ts
 import { enableReview } from '@arjunrajlaboratory/spotcheck';
@@ -124,7 +131,20 @@ For a build pipeline, import `embedReview` from `@arjunrajlaboratory/spotcheck/e
 | [apps/static](apps/static) | Local HTML file picker and download |
 | [examples](examples) and [tests](tests) | Synthetic test page and automated regression tests |
 
-All workspaces set `private: true`. The build checks that flag and checks version agreement. The root npm configuration points the internal scope at an unused loopback endpoint to prevent accidental resolution from the public registry. Public development tools use the usual npm registry. No npm organization or package name has been reserved by this project. There is no publication task.
+Only `packages/web` is published to npm, as `@arjunrajlaboratory/spotcheck`. It bundles the core and voice code. Every other workspace sets `private: true`. The build checks those flags and checks version agreement.
+
+### Publish a release
+
+Each version number can be published once, so raise the version in every `package.json`, the lockfile and the Chrome manifest before the next release. From a clean checkout of `main`, sign in with `npm login`, then run these commands.
+
+```sh
+npm ci
+npm test
+npm publish --workspace packages/web --dry-run
+npm publish --workspace packages/web
+```
+
+Read the dry run first. It should list `bin/spotcheck-embed.mjs` and `dist/embed.js` and give no warning that npm corrected `package.json`.
 
 ## Trust and limitations
 
