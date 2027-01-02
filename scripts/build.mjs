@@ -14,7 +14,8 @@ const banner = { js: '/*!\n' + license + '\n*/' };
 for (const path of ['.', ...workspaces]) {
   const p = json(path + '/package.json');
   if (p.license !== 'MIT') throw Error('Check license in ' + path);
-  if (p.private !== true || p.version !== root.version)
+  // Only the web package is published. It bundles the core and voice code.
+  if ((p.private === true) === (path === 'packages/web') || p.version !== root.version)
     throw Error('Check private status and version in ' + path);
 }
 const chrome = 'apps/chrome';
